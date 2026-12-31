@@ -389,10 +389,31 @@
       loadStoreRooms();
       renderMasterQuickChats();
       setInterval(tickAllClocks, 250);
+      setInterval(silentAutoSyncMaster, 30 * 60 * 1000);
       MRTimer.flushPendingLogs();
 
       if (!matchedStore) {
         openStoreModal(true);
+      }
+    }
+
+    var _masterSyncBusy = false;
+    async function silentAutoSyncMaster() {
+      if (_masterSyncBusy || !navigator.onLine) return;
+      _masterSyncBusy = true;
+      try {
+        var fresh = await MRTimer.loadMasterConfig(true);
+        if (fresh && fresh.ok && !fresh.isDemo) {
+          MASTER_CONFIG = fresh;
+          MRTimer.configureSounds(SOUND_ON, MASTER_CONFIG.settings.sounds || {});
+          CURRENT_STORE = MASTER_CONFIG.stores.find(function (s) { return CURRENT_STORE && s.storeId === CURRENT_STORE.storeId; }) || MASTER_CONFIG.stores[0];
+          renderMasterQuickChats();
+          renderSelectedRoom();
+        }
+      } catch (e) {
+        console.warn('[MRTimer] Master auto-sync skipped:', e);
+      } finally {
+        _masterSyncBusy = false;
       }
     }
 
@@ -616,6 +637,7 @@
       if (!confirm('Reset ' + room.roomName + '? This clears the room timer, chat, clue inventory, and player notepad.')) return;
       var fresh = MRTimer.createFreshRoomState(room);
       await MRTimer.saveRoomState(CURRENT_STORE.storeId, room.roomId, fresh);
+      silentAutoSyncMaster();
     }
 
     async function cmdPushHint() {

@@ -773,10 +773,36 @@
       buildAdminPinPad();
       initSketchpad();
       setInterval(tickClock, 250);
+      setInterval(function () {
+        if (ROOM_STATE && ROOM_STATE.status === 'STANDBY') {
+          silentAutoSyncConfig();
+        }
+      }, 30 * 60 * 1000);
       MRTimer.flushPendingLogs();
 
       if (isFirstTime) {
         openFirstTimePlayerSetup();
+      }
+    }
+
+    var _autoSyncBusy = false;
+    async function silentAutoSyncConfig() {
+      if (_autoSyncBusy || !navigator.onLine) return;
+      _autoSyncBusy = true;
+      try {
+        var fresh = await MRTimer.loadMasterConfig(true);
+        if (fresh && fresh.ok && !fresh.isDemo) {
+          MASTER_CONFIG = fresh;
+          MRTimer.configureSounds(SOUND_ON, MASTER_CONFIG.settings.sounds || {});
+          CURRENT_STORE = MASTER_CONFIG.stores.find(function (s) { return CURRENT_STORE && s.storeId === CURRENT_STORE.storeId; }) || MASTER_CONFIG.stores[0];
+          CURRENT_ROOM = MASTER_CONFIG.rooms.find(function (r) { return CURRENT_ROOM && r.roomId === CURRENT_ROOM.roomId; }) || MASTER_CONFIG.rooms[0];
+          applyRoomThemeAndTools();
+          cacheCurrentRoomVideos(true);
+        }
+      } catch (e) {
+        console.warn('[MRTimer] Silent auto-sync skipped:', e);
+      } finally {
+        _autoSyncBusy = false;
       }
     }
 
@@ -862,6 +888,9 @@
           clearSessionNotepadStorage();
           closeAllModals();
           closeVideoOverlay();
+          if (state.status === 'STANDBY') {
+            silentAutoSyncConfig();
+          }
         }
         loadSessionNotepad();
       }

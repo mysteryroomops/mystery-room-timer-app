@@ -345,12 +345,17 @@
       MRTimer.configureSounds(SOUND_ON, MASTER_CONFIG.settings.sounds || {});
 
       var savedStoreId = localStorage.getItem('mr_master_store_id');
-      CURRENT_STORE = MASTER_CONFIG.stores.find(function (s) { return s.storeId === savedStoreId; }) || MASTER_CONFIG.stores[0];
+      var matchedStore = MASTER_CONFIG.stores.find(function (s) { return s.storeId === savedStoreId; });
+      CURRENT_STORE = matchedStore || MASTER_CONFIG.stores[0];
 
       loadStoreRooms();
       renderMasterQuickChats();
       setInterval(tickAllClocks, 250);
       MRTimer.flushPendingLogs();
+
+      if (!matchedStore) {
+        openStoreModal(true);
+      }
     }
 
     function activateMaster() {
@@ -716,8 +721,18 @@
     /* =========================================================================
      * STORE SWITCHER & UTILITY
      * ========================================================================= */
-    function openStoreModal() {
-      document.getElementById('storeAdminPin').value = '';
+    var IS_FIRST_TIME_STORE = false;
+    function openStoreModal(isFirstTime) {
+      IS_FIRST_TIME_STORE = Boolean(isFirstTime);
+      var pinEl = document.getElementById('storeAdminPin');
+      pinEl.value = '';
+      pinEl.style.display = IS_FIRST_TIME_STORE ? 'none' : 'block';
+      var titleEl = document.querySelector('#storeModal h3');
+      if (titleEl) {
+        titleEl.textContent = IS_FIRST_TIME_STORE
+          ? '📍 First-Time Setup: Select Your Store'
+          : '🔒 Select Store Location';
+      }
       var sel = document.getElementById('storeSelect');
       sel.innerHTML = (MASTER_CONFIG.stores || []).map(function (s) {
         return '<option value="' + MRTimer.escapeHtml(s.storeId) + '"' + (CURRENT_STORE && s.storeId === CURRENT_STORE.storeId ? ' selected' : '') + '>' + MRTimer.escapeHtml(s.storeName) + '</option>';
@@ -726,16 +741,20 @@
     }
     function closeStoreModal() { document.getElementById('storeModal').classList.remove('open'); }
     function saveMasterStore() {
-      var pin = document.getElementById('storeAdminPin').value.trim();
-      var expected = (MASTER_CONFIG.settings && MASTER_CONFIG.settings.adminPin) || '2026';
-      if (pin !== String(expected)) {
-        alert('Incorrect Admin PIN.');
-        return;
+      if (!IS_FIRST_TIME_STORE) {
+        var pin = document.getElementById('storeAdminPin').value.trim();
+        var expected = (MASTER_CONFIG.settings && MASTER_CONFIG.settings.adminPin) || '2026';
+        if (pin !== String(expected)) {
+          alert('Incorrect Admin PIN.');
+          return;
+        }
       }
       var id = document.getElementById('storeSelect').value;
       localStorage.setItem('mr_master_store_id', id);
       CURRENT_STORE = MASTER_CONFIG.stores.find(function (s) { return s.storeId === id; });
+      IS_FIRST_TIME_STORE = false;
       closeStoreModal();
+      activateMaster();
       loadStoreRooms();
     }
 

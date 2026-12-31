@@ -761,8 +761,12 @@
 
       var savedStoreId = localStorage.getItem('mr_player_store_id');
       var savedRoomId = localStorage.getItem('mr_player_room_id');
-      CURRENT_STORE = MASTER_CONFIG.stores.find(function (s) { return s.storeId === savedStoreId; }) || MASTER_CONFIG.stores[0];
-      CURRENT_ROOM = MASTER_CONFIG.rooms.find(function (r) { return r.roomId === savedRoomId; }) || MASTER_CONFIG.rooms[0];
+      var matchedStore = MASTER_CONFIG.stores.find(function (s) { return s.storeId === savedStoreId; });
+      var matchedRoom = MASTER_CONFIG.rooms.find(function (r) { return r.roomId === savedRoomId; });
+      var isFirstTime = !matchedStore || !matchedRoom;
+
+      CURRENT_STORE = matchedStore || MASTER_CONFIG.stores[0];
+      CURRENT_ROOM = matchedRoom || MASTER_CONFIG.rooms[0];
 
       applyRoomThemeAndTools();
       subscribeActiveRoom();
@@ -770,6 +774,20 @@
       initSketchpad();
       setInterval(tickClock, 250);
       MRTimer.flushPendingLogs();
+
+      if (isFirstTime) {
+        openFirstTimePlayerSetup();
+      }
+    }
+
+    function openFirstTimePlayerSetup() {
+      document.getElementById('adminPinView').style.display = 'none';
+      document.getElementById('adminSettingsView').style.display = 'flex';
+      populateAdminSelectors();
+      document.getElementById('adminStatusMsg').textContent = 'First-time setup: select your Store and Room once — this tablet will remember it automatically.';
+      document.getElementById('adminModal').classList.add('open');
+      // Ensure modal sits above activateOverlay on first launch
+      document.getElementById('adminModal').style.zIndex = '110';
     }
 
     function activateTablet() {
@@ -790,8 +808,9 @@
 
     function applyRoomThemeAndTools() {
       if (!CURRENT_ROOM) return;
-      document.getElementById('roomTitle').textContent = CURRENT_ROOM.roomName;
-      document.getElementById('activateRoomTitle').textContent = CURRENT_ROOM.roomName;
+      var fullLabel = CURRENT_ROOM.roomName + (CURRENT_STORE ? ' - ' + CURRENT_STORE.storeName : '');
+      document.getElementById('roomTitle').textContent = fullLabel;
+      document.getElementById('activateRoomTitle').textContent = fullLabel;
 
       var bgEl = document.getElementById('bgLayer');
       if (CURRENT_ROOM.backgroundUrl) {
@@ -1621,8 +1640,13 @@
       LAST_STATUS = '';
       applyRoomThemeAndTools();
       subscribeActiveRoom();
+      document.getElementById('adminModal').style.zIndex = '';
       closeModal('adminModal');
-      cacheCurrentRoomVideos(true);
+      if (document.getElementById('activateOverlay').style.display !== 'none') {
+        activateTablet();
+      } else {
+        cacheCurrentRoomVideos(true);
+      }
     }
     async function refreshConfigFromSheet() {
       var msg = document.getElementById('adminStatusMsg');

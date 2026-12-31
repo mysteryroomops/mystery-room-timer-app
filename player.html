@@ -1,0 +1,1696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mystery Room — Player Timer</title>
+  <link rel="manifest" href="./manifest-player.json" />
+  <meta name="theme-color" content="#0f0f11" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="./config.js"></script>
+  <script src="./shared.js"></script>
+  <style>
+    :root {
+      --bg: #0f0f11;
+      --surface: rgba(20, 20, 24, 0.84);
+      --surface-solid: #17171c;
+      --surface-2: #222229;
+      --border: rgba(255, 255, 255, 0.12);
+      --crimson: #c81e25;
+      --crimson-hover: #e0252d;
+      --text: #f8f8fa;
+      --muted: #a6a6b5;
+      --green: #22c55e;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: 'Sora', sans-serif;
+    }
+
+    /* Full-bleed themed background + dark readability vignette */
+    #bgLayer {
+      position: fixed; inset: 0; z-index: 0;
+      background: radial-gradient(circle at 30% 35%, #23232c 0%, #0f0f11 75%);
+      background-size: cover; background-position: center;
+      transition: background-image 0.5s ease;
+    }
+    #bgVignette {
+      position: fixed; inset: 0; z-index: 1;
+      background: linear-gradient(125deg, rgba(12, 12, 15, 0.72) 0%, rgba(12, 12, 15, 0.56) 50%, rgba(12, 12, 15, 0.78) 100%);
+    }
+
+    /* Main App Shell */
+    #appShell {
+      position: relative; z-index: 2;
+      width: 100%; height: 100%;
+      display: flex; flex-direction: column;
+      padding: 14px 24px 18px;
+      gap: 14px;
+    }
+
+    /* Top Slim Bar */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 46px; flex-shrink: 0;
+    }
+    .brand-left { display: flex; align-items: center; gap: 12px; }
+    .brand-pill {
+      background: var(--crimson); color: #fff;
+      font-family: 'Bricolage Grotesque', sans-serif;
+      font-weight: 800; font-size: 0.85rem; letter-spacing: 0.06em;
+      padding: 6px 12px; border-radius: 8px; text-transform: uppercase;
+    }
+    .brand-logo { height: 34px; width: auto; object-fit: contain; display: none; }
+    .room-title {
+      font-family: 'Bricolage Grotesque', sans-serif;
+      font-size: 1.35rem; font-weight: 700; letter-spacing: -0.01em;
+    }
+    .topbar-right { display: flex; align-items: center; gap: 10px; }
+    .sync-pill {
+      display: flex; align-items: center; gap: 7px;
+      font-size: 0.78rem; color: var(--muted);
+      background: rgba(20, 20, 24, 0.75); border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 999px;
+    }
+    .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+    .sync-dot.local { background: var(--amber); }
+    .icon-btn {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: rgba(20, 20, 24, 0.78); border: 1px solid var(--border);
+      color: #fff; font-size: 1.05rem; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .icon-btn:active { transform: scale(0.95); }
+
+    /* Center Two-Column Stage */
+    .stage {
+      flex: 1; min-height: 0;
+      display: grid; grid-template-columns: 1.15fr 0.85fr;
+      gap: 24px; align-items: center;
+    }
+
+    /* Left: Hero Timer */
+    .timer-col {
+      display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+      gap: 14px; padding-left: 8px;
+    }
+    .status-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 7px 16px; border-radius: 999px;
+      font-size: 0.82rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+      background: rgba(255, 255, 255, 0.1); border: 1px solid var(--border);
+    }
+    .status-badge.active { background: rgba(34, 197, 94, 0.18); border-color: rgba(34, 197, 94, 0.5); color: #86efac; }
+    .status-badge.paused { background: rgba(245, 158, 11, 0.2); border-color: rgba(245, 158, 11, 0.5); color: #fde68a; }
+    .status-badge.escaped { background: rgba(34, 197, 94, 0.28); border-color: #22c55e; color: #bbf7d0; }
+    .status-badge.failed { background: rgba(200, 30, 37, 0.28); border-color: #c81e25; color: #fca5a5; }
+
+    .clock-display {
+      font-family: 'Bricolage Grotesque', sans-serif;
+      font-size: clamp(5.2rem, 11.5vw, 10rem);
+      font-weight: 800; line-height: 0.95;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.03em;
+      text-shadow: 0 12px 36px rgba(0, 0, 0, 0.65);
+      transition: color 0.3s ease;
+    }
+    .clock-display.warn5 { color: #fde047; }
+    .clock-display.warn1 { color: #ff555c; animation: pulseUrgent 1s infinite; }
+    @keyframes pulseUrgent {
+      0%, 100% { transform: scale(1); text-shadow: 0 0 28px rgba(200, 30, 37, 0.85); }
+      50% { transform: scale(1.02); text-shadow: 0 0 46px rgba(255, 65, 75, 1); }
+    }
+
+    .live-banner {
+      max-width: 520px; width: 100%;
+      background: rgba(200, 30, 37, 0.22); border: 1px solid rgba(200, 30, 37, 0.7);
+      border-radius: 14px; padding: 12px 16px;
+      display: none; align-items: center; justify-content: space-between; gap: 12px;
+      cursor: pointer; backdrop-filter: blur(10px);
+    }
+    .live-banner.show { display: flex; }
+    .live-banner-text { font-size: 0.92rem; line-height: 1.35; }
+    .live-banner-cta {
+      font-size: 0.78rem; font-weight: 700; text-transform: uppercase;
+      background: var(--crimson); color: #fff; padding: 6px 12px; border-radius: 8px; flex-shrink: 0;
+    }
+
+    /* Right: Code Entry Console */
+    .console-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--crimson);
+      border-radius: 20px;
+      padding: 20px;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+      display: flex; flex-direction: column; gap: 12px;
+      max-height: 100%;
+    }
+    .console-label {
+      font-size: 0.82rem; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--muted);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .code-box {
+      width: 100%; min-height: 58px;
+      background: rgba(10, 10, 13, 0.88);
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Bricolage Grotesque', sans-serif;
+      font-size: 2rem; font-weight: 700; letter-spacing: 0.22em;
+      color: #fff; padding: 6px 14px; overflow: hidden;
+    }
+    .code-box.placeholder { color: #525260; font-size: 1.05rem; letter-spacing: 0.04em; font-family: 'Sora', sans-serif; font-weight: 500; }
+    .code-feedback {
+      min-height: 20px; font-size: 0.85rem; font-weight: 600; text-align: center;
+      color: var(--muted);
+    }
+    .code-feedback.err { color: #ff6b72; }
+    .code-feedback.ok { color: #86efac; }
+
+    /* Numeric Keypad */
+    .num-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+    }
+    .key-btn {
+      height: 56px; border-radius: 12px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #fff; font-family: 'Bricolage Grotesque', sans-serif;
+      font-size: 1.5rem; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.1s ease, transform 0.08s ease;
+    }
+    .key-btn:active { background: rgba(255, 255, 255, 0.2); transform: scale(0.96); }
+    .key-btn.secondary { font-family: 'Sora', sans-serif; font-size: 0.92rem; font-weight: 600; color: #d4d4e0; }
+    .key-btn.submit {
+      background: var(--crimson); border-color: var(--crimson);
+      font-family: 'Sora', sans-serif; font-size: 1rem; font-weight: 700;
+    }
+    .key-btn.submit:active { background: var(--crimson-hover); }
+
+    /* Compact Alphanumeric Console Trigger */
+    .alpha-grid { display: flex; flex-direction: column; gap: 7px; }
+    .alpha-row { display: flex; gap: 5px; justify-content: center; }
+    .alpha-key {
+      flex: 1; height: 42px; min-width: 26px; border-radius: 8px;
+      background: rgba(255, 255, 255, 0.09); border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #fff; font-weight: 600; font-size: 0.95rem; cursor: pointer;
+    }
+    .alpha-key:active { background: rgba(255, 255, 255, 0.24); }
+    .alpha-key.wide { flex: 1.6; font-size: 0.82rem; }
+    .alpha-key.submit { flex: 2; background: var(--crimson); border-color: var(--crimson); font-weight: 700; }
+
+    /* Bottom Action Dock */
+    .dock {
+      display: flex; align-items: center; justify-content: center;
+      gap: 12px; flex-shrink: 0; flex-wrap: wrap;
+    }
+    .dock-btn {
+      position: relative;
+      display: inline-flex; align-items: center; gap: 10px;
+      padding: 13px 22px; border-radius: 14px;
+      background: rgba(20, 20, 24, 0.86);
+      border: 1px solid var(--border);
+      color: #fff; font-size: 0.95rem; font-weight: 600;
+      cursor: pointer; backdrop-filter: blur(10px);
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .dock-btn:active { transform: scale(0.97); }
+    .dock-btn:hover { border-color: rgba(255, 255, 255, 0.35); }
+    .dock-btn.primary { background: var(--crimson); border-color: var(--crimson); }
+    .dock-badge {
+      background: var(--crimson); color: #fff;
+      font-size: 0.74rem; font-weight: 700;
+      padding: 2px 8px; border-radius: 999px;
+      min-width: 22px; text-align: center;
+    }
+    .dock-btn.primary .dock-badge { background: #fff; color: var(--crimson); }
+
+    /* Modals / Drawers */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 40;
+      background: rgba(8, 8, 11, 0.86); backdrop-filter: blur(8px);
+      display: none; align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 920px; height: 88vh; max-height: 700px;
+      background: var(--surface-solid); border: 1px solid var(--border);
+      border-top: 3px solid var(--crimson); border-radius: 18px;
+      display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.75);
+    }
+    .modal.compact { max-width: 500px; height: auto; max-height: 90vh; }
+    .modal-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 20px; border-bottom: 1px solid var(--border);
+      background: #121216;
+    }
+    .modal-title {
+      font-family: 'Bricolage Grotesque', sans-serif;
+      font-size: 1.25rem; font-weight: 700;
+      display: flex; align-items: center; gap: 12px;
+    }
+    .mini-clock {
+      font-family: 'Bricolage Grotesque', sans-serif;
+      font-size: 0.95rem; font-weight: 700; font-variant-numeric: tabular-nums;
+      background: rgba(200, 30, 37, 0.2); border: 1px solid rgba(200, 30, 37, 0.5);
+      color: #ff9ba0; padding: 4px 10px; border-radius: 8px;
+    }
+    .close-btn {
+      background: #272730; border: 1px solid var(--border); color: #fff;
+      padding: 8px 16px; border-radius: 10px; font-weight: 600; cursor: pointer;
+    }
+    .modal-body { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+
+    /* Tabs inside modals */
+    .tab-bar { display: flex; gap: 8px; }
+    .tab-pill {
+      padding: 8px 16px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--muted); font-size: 0.86rem; font-weight: 600; cursor: pointer;
+    }
+    .tab-pill.active { background: var(--crimson); border-color: var(--crimson); color: #fff; }
+
+    /* Clue Inventory Cards */
+    .clue-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+    .clue-card {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .clue-tag {
+      display: inline-block; align-self: flex-start; font-size: 0.72rem; font-weight: 700;
+      padding: 3px 9px; border-radius: 999px; text-transform: uppercase;
+      background: rgba(200, 30, 37, 0.22); color: #ff8e93;
+    }
+    .clue-tag.media { background: rgba(59, 130, 246, 0.22); color: #93c5fd; }
+    .clue-card h3 { font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.08rem; }
+    .clue-card p { font-size: 0.88rem; color: #d0d0dc; line-height: 1.45; }
+    .clue-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; }
+    .btn-sm {
+      padding: 8px 12px; border-radius: 9px; border: 1px solid var(--border);
+      background: #2f2f3a; color: #fff; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+    }
+    .btn-sm.crimson { background: var(--crimson); border-color: var(--crimson); }
+
+    /* Clue Viewer Modal */
+    .clue-viewer-media {
+      width: 100%; max-height: 380px; object-fit: contain;
+      border-radius: 12px; background: #09090b;
+    }
+
+    /* Notepad */
+    .pad-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .color-dot {
+      width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent; cursor: pointer;
+    }
+    .color-dot.active { border-color: #fff; transform: scale(1.1); }
+    #sketchCanvas {
+      width: 100%; flex: 1; min-height: 320px;
+      background: #101014; border: 1px solid var(--border); border-radius: 12px;
+      touch-action: none; cursor: crosshair;
+    }
+    .typed-notes-box {
+      width: 100%; flex: 1; min-height: 260px;
+      background: #101014; border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px; color: #fff; font-size: 1.05rem; line-height: 1.6;
+      white-space: pre-wrap; overflow-y: auto;
+    }
+
+    /* Chat */
+    .chat-list {
+      flex: 1; min-height: 180px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 10px;
+      padding: 12px; background: #101014; border-radius: 12px; border: 1px solid var(--border);
+    }
+    .chat-bubble {
+      max-width: 78%; padding: 10px 14px; border-radius: 14px;
+      font-size: 0.92rem; line-height: 1.4;
+    }
+    .chat-bubble.player { align-self: flex-end; background: var(--crimson); color: #fff; border-bottom-right-radius: 4px; }
+    .chat-bubble.master { align-self: flex-start; background: #262630; color: #fff; border-bottom-left-radius: 4px; }
+    .chat-meta { font-size: 0.7rem; opacity: 0.75; margin-top: 4px; }
+    .quick-chat-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+    .quick-chip {
+      padding: 10px 14px; border-radius: 10px; background: #24242e;
+      border: 1px solid var(--border); color: #fff; font-size: 0.86rem; font-weight: 600; cursor: pointer;
+    }
+    .quick-chip:active { background: var(--crimson); }
+
+    /* Fake Phone Mini-App */
+    .phone-layout { display: grid; grid-template-columns: 240px 1fr; gap: 14px; flex: 1; min-height: 0; }
+    .phone-sidebar {
+      background: #101014; border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto;
+    }
+    .phone-contact {
+      padding: 10px 12px; border-radius: 10px; background: #1d1d24;
+      border: 1px solid transparent; cursor: pointer; text-align: left; color: #fff;
+    }
+    .phone-contact.active { border-color: var(--crimson); background: #261b1e; }
+    .phone-main { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+    .typing-pill {
+      align-self: flex-start; font-size: 0.8rem; color: var(--muted);
+      background: #22222a; padding: 6px 12px; border-radius: 999px; display: none;
+    }
+    .typing-pill.show { display: inline-block; }
+
+    /* Reusable In-App Keyboard Overlay (Prevents Android OS Keyboard Popup!) */
+    #inAppKbOverlay {
+      position: fixed; inset: 0; z-index: 80;
+      background: rgba(8, 8, 11, 0.84); backdrop-filter: blur(6px);
+      display: none; flex-direction: column; justify-content: flex-end; padding: 18px;
+    }
+    #inAppKbOverlay.open { display: flex; }
+    .kb-sheet {
+      width: 100%; max-width: 920px; margin: 0 auto;
+      background: #16161c; border: 1px solid var(--border);
+      border-top: 3px solid var(--crimson); border-radius: 18px;
+      padding: 16px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .kb-preview-row { display: flex; gap: 10px; align-items: center; }
+    .kb-preview {
+      flex: 1; min-height: 52px; padding: 12px 16px;
+      background: #0d0d10; border: 2px solid rgba(255, 255, 255, 0.2); border-radius: 12px;
+      color: #fff; font-size: 1.15rem; font-weight: 500; overflow-x: auto; white-space: nowrap;
+    }
+    .kb-rows { display: flex; flex-direction: column; gap: 8px; }
+    .kb-row { display: flex; gap: 6px; justify-content: center; }
+    .kb-key {
+      flex: 1; height: 50px; border-radius: 10px;
+      background: #24242d; border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #fff; font-size: 1.05rem; font-weight: 600; cursor: pointer;
+    }
+    .kb-key:active { background: #3b3b49; }
+    .kb-key.space { flex: 4; }
+    .kb-key.action { flex: 1.8; background: #2e2e3a; font-size: 0.9rem; }
+    .kb-key.done { flex: 2.2; background: var(--crimson); border-color: var(--crimson); font-weight: 700; }
+
+    /* Full-screen Video Overlay */
+    #videoOverlay {
+      position: fixed; inset: 0; z-index: 60; background: #000;
+      display: none; align-items: center; justify-content: center; flex-direction: column;
+    }
+    #videoOverlay.open { display: flex; }
+    #roomVideo { width: 100%; height: 100%; object-fit: contain; background: #000; }
+    .video-fallback {
+      text-align: center; padding: 32px; max-width: 560px;
+      display: none; flex-direction: column; gap: 16px; align-items: center;
+    }
+    .video-fallback.show { display: flex; }
+
+    /* Initial Tap-to-Activate Overlay (Unlocks Audio + Wake Lock) */
+    #activateOverlay {
+      position: fixed; inset: 0; z-index: 90;
+      background: radial-gradient(circle at center, #1d1416 0%, #0b0b0d 75%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 24px; gap: 16px; cursor: pointer;
+    }
+    #activateOverlay h1 {
+      font-family: 'Bricolage Grotesque', sans-serif; font-size: 2.5rem; font-weight: 800;
+    }
+    #activateOverlay p { color: var(--muted); max-width: 480px; font-size: 1rem; line-height: 1.5; }
+    .activate-cta {
+      margin-top: 8px; background: var(--crimson); color: #fff;
+      font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.2rem; font-weight: 700;
+      padding: 16px 36px; border-radius: 14px; border: none; cursor: pointer;
+      box-shadow: 0 12px 32px rgba(200, 30, 37, 0.45);
+    }
+
+    /* Admin Selectors */
+    .form-field { display: flex; flex-direction: column; gap: 6px; }
+    .form-field label { font-size: 0.8rem; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+    .form-select {
+      width: 100%; padding: 12px; border-radius: 10px;
+      background: #101014; border: 1px solid var(--border); color: #fff; font-size: 1rem;
+    }
+  </style>
+</head>
+<body>
+  <div id="bgLayer"></div>
+  <div id="bgVignette"></div>
+
+  <!-- Initial Tap-to-Activate Overlay (Unlocks Audio & Wake Lock) -->
+  <div id="activateOverlay" onclick="activateTablet()">
+    <div class="brand-pill" style="font-size:1rem; padding:8px 18px;">MYSTERY ROOM</div>
+    <h1 id="activateRoomTitle">Room Timer Tablet</h1>
+    <p>Tap anywhere to unlock audio alerts, keep the screen awake, and connect to the Master Console.</p>
+    <button class="activate-cta" type="button">Activate Room Tablet</button>
+  </div>
+
+  <!-- Main Player UI -->
+  <div id="appShell">
+    <header class="topbar">
+      <div class="brand-left">
+        <img id="brandLogo" class="brand-logo" alt="Mystery Room" />
+        <span id="brandPill" class="brand-pill">MYSTERY ROOM</span>
+        <span id="roomTitle" class="room-title">Loading Room...</span>
+      </div>
+      <div class="topbar-right">
+        <div class="sync-pill">
+          <span id="syncDot" class="sync-dot"></span>
+          <span id="syncText">Synced</span>
+        </div>
+        <button id="soundToggleBtn" class="icon-btn" title="Toggle Sound" onclick="toggleSound()">🔊</button>
+        <button class="icon-btn" title="Admin Lock / Setup" onclick="openAdminPinModal()">🔒</button>
+      </div>
+    </header>
+
+    <main class="stage">
+      <!-- Left Column: Hero Timer -->
+      <section class="timer-col">
+        <div id="statusBadge" class="status-badge">STANDBY</div>
+        <div id="clockDisplay" class="clock-display">60:00</div>
+        <div id="liveBanner" class="live-banner" onclick="handleBannerClick()">
+          <div id="liveBannerText" class="live-banner-text">New message from Game Master</div>
+          <span class="live-banner-cta">Open</span>
+        </div>
+      </section>
+
+      <!-- Right Column: Code Entry Console -->
+      <section class="console-card">
+        <div class="console-label">
+          <span>Enter Hint or Win Code</span>
+          <span id="codeModeLabel">4-Digit / Numeric</span>
+        </div>
+        <div id="codeBox" class="code-box placeholder">Tap code below...</div>
+        <div id="codeFeedback" class="code-feedback"></div>
+        <div id="keypadContainer"></div>
+      </section>
+    </main>
+
+    <!-- Bottom Action Dock -->
+    <footer class="dock">
+      <button class="dock-btn" onclick="openInventoryModal()">
+        <span>🗂️ Clue Inventory</span>
+        <span id="invBadge" class="dock-badge">0</span>
+      </button>
+      <button class="dock-btn" onclick="openNotepadModal()">
+        <span>📝 Notepad</span>
+      </button>
+      <button class="dock-btn primary" onclick="openChatModal()">
+        <span>💬 Ask Game Master</span>
+        <span id="chatBadge" class="dock-badge" style="display:none;">0</span>
+      </button>
+      <button id="phoneDockBtn" class="dock-btn" style="display:none;" onclick="openPhoneModal()">
+        <span>📱 Phone</span>
+      </button>
+      <button id="cameraDockBtn" class="dock-btn" style="display:none;" onclick="openCameraModal()">
+        <span>📷 Camera</span>
+      </button>
+    </footer>
+  </div>
+
+  <!-- Full-Screen Video Overlay (Intro / Win / Mission Failed) -->
+  <div id="videoOverlay">
+    <video id="roomVideo" playsinline></video>
+    <div id="videoFallback" class="video-fallback">
+      <div class="brand-pill" id="videoFallbackBadge">MISSION VIDEO</div>
+      <h2 id="videoFallbackTitle" style="font-family:'Bricolage Grotesque',sans-serif;font-size:2rem;"></h2>
+      <p id="videoFallbackDesc" style="color:var(--muted);"></p>
+      <button class="activate-cta" onclick="finishActiveVideo()">Continue</button>
+    </div>
+  </div>
+
+  <!-- Modal 1: Clue Inventory -->
+  <div id="inventoryModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <div class="modal-title">
+          <span>🗂️ Clue Inventory</span>
+          <span class="mini-clock js-mini-clock">60:00</span>
+        </div>
+        <button class="close-btn" onclick="closeModal('inventoryModal')">Back to Timer</button>
+      </div>
+      <div class="modal-body">
+        <div class="tab-bar">
+          <button class="tab-pill active" id="invTabAll" onclick="setInvFilter('ALL')">All Unlocked</button>
+          <button class="tab-pill" id="invTabHints" onclick="setInvFilter('HINTS')">Hints</button>
+          <button class="tab-pill" id="invTabMedia" onclick="setInvFilter('MEDIA')">Evidence / Media</button>
+        </div>
+        <div id="inventoryGrid" class="clue-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 1B: Single Clue Viewer -->
+  <div id="clueViewerModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <div class="modal-title">
+          <span id="clueViewerTitle">Clue</span>
+          <span class="mini-clock js-mini-clock">60:00</span>
+        </div>
+        <button class="close-btn" onclick="closeClueViewer()">Close</button>
+      </div>
+      <div class="modal-body" id="clueViewerBody"></div>
+    </div>
+  </div>
+
+  <!-- Modal 2: Session Notepad (Sketchpad + Typed Notes) -->
+  <div id="notepadModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <div class="modal-title">
+          <span>📝 Session Notepad</span>
+          <span class="mini-clock js-mini-clock">60:00</span>
+        </div>
+        <button class="close-btn" onclick="closeModal('notepadModal')">Back to Timer</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <div class="tab-bar">
+            <button class="tab-pill active" id="padTabDraw" onclick="switchPadTab('DRAW')">✏️ Sketchpad</button>
+            <button class="tab-pill" id="padTabType" onclick="switchPadTab('TYPE')">⌨️ Typed Notes</button>
+          </div>
+          <div id="drawControls" class="pad-toolbar">
+            <button class="color-dot active" style="background:#ffffff;" onclick="setPenColor('#ffffff', this)"></button>
+            <button class="color-dot" style="background:#ff555c;" onclick="setPenColor('#ff555c', this)"></button>
+            <button class="color-dot" style="background:#fde047;" onclick="setPenColor('#fde047', this)"></button>
+            <button class="btn-sm" onclick="setPenEraser(this)">Eraser</button>
+            <button class="btn-sm crimson" onclick="clearSketchpad()">Clear Pad</button>
+          </div>
+          <div id="typeControls" class="pad-toolbar" style="display:none;">
+            <button class="btn-sm crimson" onclick="openNotepadKeyboard()">+ Add / Edit Note</button>
+            <button class="btn-sm" onclick="clearTypedNotes()">Clear Notes</button>
+          </div>
+        </div>
+        <canvas id="sketchCanvas"></canvas>
+        <div id="typedNotesBox" class="typed-notes-box" style="display:none;" onclick="openNotepadKeyboard()">Tap "+ Add / Edit Note" to type notes with the in-app keyboard...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: Ask Game Master (Quick Chats + Custom Message) -->
+  <div id="chatModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <div class="modal-title">
+          <span>💬 Game Master Chat</span>
+          <span class="mini-clock js-mini-clock">60:00</span>
+        </div>
+        <button class="close-btn" onclick="closeModal('chatModal')">Back to Timer</button>
+      </div>
+      <div class="modal-body">
+        <div id="chatList" class="chat-list"></div>
+        <div>
+          <div style="font-size:0.78rem;color:var(--muted);text-transform:uppercase;margin-bottom:8px;font-weight:600;">Quick Messages (Tap to Send)</div>
+          <div id="playerQuickChats" class="quick-chat-grid"></div>
+        </div>
+        <button class="dock-btn primary" style="justify-content:center;" onclick="openCustomChatKeyboard()">⌨️ Send Custom Message</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 4: Fake Phone / Texting Mini-App -->
+  <div id="phoneModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <div class="modal-title">
+          <span>📱 Secure Messages</span>
+          <span class="mini-clock js-mini-clock">60:00</span>
+        </div>
+        <button class="close-btn" onclick="closeModal('phoneModal')">Back to Timer</button>
+      </div>
+      <div class="modal-body">
+        <div class="phone-layout">
+          <div class="phone-sidebar">
+            <button class="btn-sm crimson" style="width:100%;padding:10px;" onclick="openNewPhoneNumberKb()">+ Text New Number</button>
+            <div id="phoneContactsList" style="display:flex;flex-direction:column;gap:8px;margin-top:6px;"></div>
+          </div>
+          <div class="phone-main">
+            <div id="phoneThreadHeader" style="font-weight:700;font-size:1rem;">Select or enter a phone number</div>
+            <div id="phoneMessagesList" class="chat-list"></div>
+            <div id="phoneTypingPill" class="typing-pill">Contact is typing...</div>
+            <button id="phoneComposeBtn" class="dock-btn primary" style="justify-content:center;display:none;" onclick="openPhoneMessageKb()">⌨️ Write Text Message</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 5: Camera (Future-Proofed, Sheet-Toggleable) -->
+  <div id="cameraModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <div class="modal-title">
+          <span>📷 Room Scanner / Camera</span>
+          <span class="mini-clock js-mini-clock">60:00</span>
+        </div>
+        <button class="close-btn" onclick="closeCameraModal()">Close Camera</button>
+      </div>
+      <div class="modal-body" style="align-items:center;justify-content:center;">
+        <video id="cameraPreview" autoplay playsinline style="width:100%;max-height:480px;border-radius:14px;background:#000;object-fit:cover;"></video>
+        <p id="cameraStatus" style="color:var(--muted);font-size:0.88rem;">Camera active — ready for visual or QR puzzle clues.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 6: Admin PIN & Tablet Setup -->
+  <div id="adminModal" class="modal-backdrop">
+    <div class="modal compact">
+      <div class="modal-head">
+        <div class="modal-title"><span>🔒 Admin Tablet Settings</span></div>
+        <button class="close-btn" onclick="closeModal('adminModal')">Close</button>
+      </div>
+      <div class="modal-body" id="adminPinView">
+        <p style="color:var(--muted);font-size:0.9rem;">Enter Admin PIN to change store/room or refresh assets.</p>
+        <div id="adminPinDisplay" class="code-box placeholder">Enter PIN</div>
+        <div id="adminPinErr" class="code-feedback err"></div>
+        <div class="num-grid" id="adminPinPad"></div>
+      </div>
+      <div class="modal-body" id="adminSettingsView" style="display:none;">
+        <div class="form-field">
+          <label>Store Location</label>
+          <select id="adminStoreSelect" class="form-select" onchange="populateAdminRooms()"></select>
+        </div>
+        <div class="form-field">
+          <label>Assigned Room</label>
+          <select id="adminRoomSelect" class="form-select"></select>
+        </div>
+        <button class="dock-btn primary" style="justify-content:center;" onclick="saveTabletAssignment()">Save &amp; Switch Room</button>
+        <div style="display:flex;gap:10px;">
+          <button class="btn-sm" style="flex:1;padding:12px;" onclick="refreshConfigFromSheet()">↻ Refresh Sheet Config</button>
+          <button class="btn-sm" style="flex:1;padding:12px;" onclick="cacheCurrentRoomVideos()">⬇ Cache Room Videos</button>
+        </div>
+        <p id="adminStatusMsg" style="font-size:0.84rem;color:#86efac;min-height:18px;"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reusable In-App Keyboard Overlay (Prevents Android OS Keyboard!) -->
+  <div id="inAppKbOverlay">
+    <div class="kb-sheet">
+      <div class="kb-preview-row">
+        <div id="kbPreview" class="kb-preview"></div>
+        <button class="close-btn" onclick="closeInAppKb()">Cancel</button>
+      </div>
+      <div id="kbRows" class="kb-rows"></div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+     * PLAYER APP CONTROLLER
+     * ========================================================================= */
+    var MASTER_CONFIG = null;
+    var CURRENT_STORE = null;
+    var CURRENT_ROOM = null;
+    var ROOM_STATE = null;
+    var UNSUB_ROOM = null;
+
+    var CODE_INPUT = '';
+    var INV_FILTER = 'ALL';
+    var ACTIVE_PHONE_NUM = '';
+    var LAST_SESSION_ID = '';
+    var LAST_STATUS = '';
+    var LAST_CHAT_COUNT = 0;
+    var LAST_HINT_COUNT = 0;
+    var PLAYED_5MIN = false;
+    var PLAYED_1MIN = false;
+    var SOUND_ON = true;
+    var BANNER_TARGET = 'CHAT';
+    var ACTIVE_VIDEO_TYPE = ''; // INTRO | WIN | FAIL
+
+    // Register Service Worker
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    }
+
+    async function bootPlayer() {
+      MASTER_CONFIG = await MRTimer.loadMasterConfig(false);
+      SOUND_ON = MASTER_CONFIG.settings.soundEnabledDefault !== false;
+      MRTimer.configureSounds(SOUND_ON, MASTER_CONFIG.settings.sounds || {});
+      updateSoundButton();
+
+      if (MASTER_CONFIG.settings.logoUrl) {
+        var img = document.getElementById('brandLogo');
+        img.src = MASTER_CONFIG.settings.logoUrl;
+        img.style.display = 'block';
+        document.getElementById('brandPill').style.display = 'none';
+      }
+
+      var savedStoreId = localStorage.getItem('mr_player_store_id');
+      var savedRoomId = localStorage.getItem('mr_player_room_id');
+      CURRENT_STORE = MASTER_CONFIG.stores.find(function (s) { return s.storeId === savedStoreId; }) || MASTER_CONFIG.stores[0];
+      CURRENT_ROOM = MASTER_CONFIG.rooms.find(function (r) { return r.roomId === savedRoomId; }) || MASTER_CONFIG.rooms[0];
+
+      applyRoomThemeAndTools();
+      subscribeActiveRoom();
+      buildAdminPinPad();
+      initSketchpad();
+      setInterval(tickClock, 250);
+      MRTimer.flushPendingLogs();
+    }
+
+    function activateTablet() {
+      MRTimer.unlockAudio();
+      MRTimer.enableWakeLock();
+      document.getElementById('activateOverlay').style.display = 'none';
+      if (document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(function () {});
+      }
+      cacheCurrentRoomVideos(true);
+    }
+
+    function applyRoomThemeAndTools() {
+      if (!CURRENT_ROOM) return;
+      document.getElementById('roomTitle').textContent = CURRENT_ROOM.roomName;
+      document.getElementById('activateRoomTitle').textContent = CURRENT_ROOM.roomName;
+
+      var bgEl = document.getElementById('bgLayer');
+      if (CURRENT_ROOM.backgroundUrl) {
+        bgEl.style.backgroundImage = 'url("' + CURRENT_ROOM.backgroundUrl + '")';
+      } else {
+        bgEl.style.backgroundImage = 'none';
+      }
+
+      // Conditional dock buttons from Sheet
+      var hasPhone = (CURRENT_ROOM.enabledMiniApps || []).indexOf('PHONE') >= 0;
+      document.getElementById('phoneDockBtn').style.display = hasPhone ? 'inline-flex' : 'none';
+      document.getElementById('cameraDockBtn').style.display = CURRENT_ROOM.enableCamera ? 'inline-flex' : 'none';
+
+      renderCodeKeypad();
+      renderPlayerQuickChats();
+    }
+
+    function subscribeActiveRoom() {
+      if (UNSUB_ROOM) UNSUB_ROOM();
+      var rt = MRTimer.initRealtime();
+      var dot = document.getElementById('syncDot');
+      var txt = document.getElementById('syncText');
+      if (rt.isLocal) {
+        dot.classList.add('local');
+        txt.textContent = 'Local Demo Sync';
+      } else {
+        dot.classList.remove('local');
+        txt.textContent = 'Live Sync';
+      }
+
+      UNSUB_ROOM = MRTimer.subscribeRoom(CURRENT_STORE.storeId, CURRENT_ROOM.roomId, CURRENT_ROOM, function (state) {
+        handleRoomStateUpdate(state);
+      });
+    }
+
+    function handleRoomStateUpdate(state) {
+      var prevSession = LAST_SESSION_ID;
+      var prevStatus = LAST_STATUS;
+      ROOM_STATE = state;
+
+      // Detect Reset Room (new sessionId) -> wipe local Notepad & warning flags!
+      if (state.sessionId && state.sessionId !== prevSession) {
+        LAST_SESSION_ID = state.sessionId;
+        PLAYED_5MIN = false;
+        PLAYED_1MIN = false;
+        CODE_INPUT = '';
+        updateCodeBox();
+        if (prevSession) {
+          clearSessionNotepadStorage();
+          closeAllModals();
+          closeVideoOverlay();
+        }
+        loadSessionNotepad();
+      }
+
+      // Status transitions (trigger full-screen videos & sounds!)
+      if (state.status !== prevStatus) {
+        LAST_STATUS = state.status;
+        if (state.status === 'INTRO') {
+          playRoomVideo('INTRO', CURRENT_ROOM.introVideoUrl, CURRENT_ROOM.roomName + ' — Mission Briefing');
+        } else if (state.status === 'ACTIVE') {
+          closeVideoOverlay();
+        } else if (state.status === 'ESCAPED') {
+          MRTimer.playSound('win');
+          playRoomVideo('WIN', CURRENT_ROOM.winVideoUrl, 'CONGRATULATIONS — YOU ESCAPED!');
+          maybeLogCompletedGame(state);
+        } else if (state.status === 'FAILED') {
+          MRTimer.playSound('fail');
+          playRoomVideo('FAIL', CURRENT_ROOM.failVideoUrl, 'TIME EXPIRED — MISSION FAILED');
+          maybeLogCompletedGame(state);
+        } else if (state.status === 'STANDBY') {
+          closeVideoOverlay();
+        }
+      }
+
+      // New GM chat message alert
+      var chats = state.chatMessages || [];
+      if (chats.length > LAST_CHAT_COUNT && LAST_CHAT_COUNT > 0) {
+        var newest = chats[chats.length - 1];
+        if (newest && newest.sender === 'MASTER') {
+          MRTimer.playSound('chat');
+          showLiveBanner('Game Master: "' + newest.text + '"', 'CHAT');
+        }
+      }
+      LAST_CHAT_COUNT = chats.length;
+
+      // New GM-pushed hint alert
+      var hints = state.unlockedHints || [];
+      if (hints.length > LAST_HINT_COUNT && LAST_HINT_COUNT > 0) {
+        var lastH = hints[hints.length - 1];
+        if (lastH && lastH.source === 'MASTER') {
+          MRTimer.playSound('hint');
+          showLiveBanner('Game Master sent a clue: ' + lastH.title, 'INVENTORY');
+        }
+      }
+      LAST_HINT_COUNT = hints.length;
+
+      // Update badges & open modals
+      document.getElementById('invBadge').textContent = String(hints.length);
+      var unread = Number(state.unreadForPlayer) || 0;
+      var chatBadge = document.getElementById('chatBadge');
+      chatBadge.textContent = String(unread);
+      chatBadge.style.display = unread > 0 ? 'inline-block' : 'none';
+
+      updateStatusBadge(state.status);
+      if (document.getElementById('inventoryModal').classList.contains('open')) renderInventory();
+      if (document.getElementById('chatModal').classList.contains('open')) renderChatList();
+      if (document.getElementById('phoneModal').classList.contains('open')) renderPhoneUi();
+    }
+
+    async function maybeLogCompletedGame(state) {
+      if (state.loggedToSheets) return;
+      await MRTimer.updateRoomFields(CURRENT_STORE.storeId, CURRENT_ROOM.roomId, { loggedToSheets: true });
+      var payload = MRTimer.buildAnalyticsPayload(CURRENT_STORE, CURRENT_ROOM, state);
+      MRTimer.logCompletedGame(payload);
+    }
+
+    function updateStatusBadge(status) {
+      var el = document.getElementById('statusBadge');
+      el.className = 'status-badge';
+      if (status === 'ACTIVE') { el.classList.add('active'); el.textContent = 'MISSION ACTIVE'; }
+      else if (status === 'PAUSED') { el.classList.add('paused'); el.textContent = 'TIMER PAUSED'; }
+      else if (status === 'ESCAPED') { el.classList.add('escaped'); el.textContent = 'ESCAPED!'; }
+      else if (status === 'FAILED') { el.classList.add('failed'); el.textContent = 'MISSION FAILED'; }
+      else if (status === 'INTRO') { el.textContent = 'BRIEFING IN PROGRESS'; }
+      else { el.textContent = 'WAITING FOR GAME MASTER'; }
+    }
+
+    function tickClock() {
+      if (!ROOM_STATE) return;
+      var snap = MRTimer.computeTimerSnapshot(ROOM_STATE, Date.now());
+      var el = document.getElementById('clockDisplay');
+      el.textContent = snap.formatted;
+
+      var minis = document.querySelectorAll('.js-mini-clock');
+      for (var i = 0; i < minis.length; i++) minis[i].textContent = snap.formatted;
+
+      el.classList.remove('warn5', 'warn1');
+      if (ROOM_STATE.status === 'ACTIVE') {
+        if (snap.remainingSec <= 60 && snap.remainingSec > 0) {
+          el.classList.add('warn1');
+          if (!PLAYED_1MIN) { PLAYED_1MIN = true; MRTimer.playSound('warn1Min'); }
+        } else if (snap.remainingSec <= 300 && snap.remainingSec > 60) {
+          el.classList.add('warn5');
+          if (!PLAYED_5MIN) { PLAYED_5MIN = true; MRTimer.playSound('warn5Min'); }
+        }
+        if (snap.isExpired) {
+          MRTimer.updateRoomFields(CURRENT_STORE.storeId, CURRENT_ROOM.roomId, {
+            status: 'FAILED',
+            endedAtMs: Date.now(),
+            winMethod: 'TIME_EXPIRED'
+          });
+        }
+      }
+    }
+
+    function showLiveBanner(msg, target) {
+      BANNER_TARGET = target;
+      document.getElementById('liveBannerText').textContent = msg;
+      document.getElementById('liveBanner').classList.add('show');
+    }
+
+    function handleBannerClick() {
+      document.getElementById('liveBanner').classList.remove('show');
+      if (BANNER_TARGET === 'INVENTORY') openInventoryModal();
+      else openChatModal();
+    }
+
+    /* =========================================================================
+     * FULL-SCREEN VIDEO PLAYER (Intro / Win / Fail)
+     * ========================================================================= */
+    async function playRoomVideo(type, rawUrl, fallbackTitle) {
+      ACTIVE_VIDEO_TYPE = type;
+      var overlay = document.getElementById('videoOverlay');
+      var vid = document.getElementById('roomVideo');
+      var fb = document.getElementById('videoFallback');
+
+      overlay.classList.add('open');
+      fb.classList.remove('show');
+      vid.style.display = 'block';
+
+      if (!rawUrl) {
+        showVideoFallback(type, fallbackTitle, 'No video URL configured for this room yet. Upload your MP4 to Cloudflare R2 and add the filename in Google Sheets.');
+        return;
+      }
+
+      var playUrl = await MRTimer.resolveCachedMediaUrl(rawUrl);
+      vid.src = playUrl;
+      vid.onended = function () { finishActiveVideo(); };
+      vid.onerror = function () {
+        showVideoFallback(type, fallbackTitle, 'Video file could not be loaded (' + rawUrl + '). Tap Continue to proceed.');
+      };
+      vid.play().catch(function () {
+        showVideoFallback(type, fallbackTitle, 'Tap Continue to begin.');
+      });
+    }
+
+    function showVideoFallback(type, title, desc) {
+      var vid = document.getElementById('roomVideo');
+      vid.pause(); vid.style.display = 'none';
+      document.getElementById('videoFallbackBadge').textContent = type + ' VIDEO';
+      document.getElementById('videoFallbackTitle').textContent = title;
+      document.getElementById('videoFallbackDesc').textContent = desc;
+      document.getElementById('videoFallback').classList.add('show');
+    }
+
+    async function finishActiveVideo() {
+      var type = ACTIVE_VIDEO_TYPE;
+      closeVideoOverlay();
+      if (type === 'INTRO' && ROOM_STATE && ROOM_STATE.status === 'INTRO') {
+        await MRTimer.updateRoomFields(CURRENT_STORE.storeId, CURRENT_ROOM.roomId, {
+          status: 'ACTIVE',
+          startedAtMs: Date.now(),
+          pausedAtMs: null,
+          totalPausedMs: 0
+        });
+      }
+    }
+
+    function closeVideoOverlay() {
+      var overlay = document.getElementById('videoOverlay');
+      var vid = document.getElementById('roomVideo');
+      vid.pause();
+      vid.removeAttribute('src');
+      vid.load();
+      overlay.classList.remove('open');
+    }
+
+    /* =========================================================================
+     * CODE ENTRY CONSOLE (Numeric OR Built-in Alphanumeric — No Android KB!)
+     * ========================================================================= */
+    function renderCodeKeypad() {
+      var container = document.getElementById('keypadContainer');
+      var mode = (CURRENT_ROOM && CURRENT_ROOM.codeInputMode) || 'NUMERIC';
+      document.getElementById('codeModeLabel').textContent = mode === 'ALPHANUMERIC' ? 'Alphanumeric' : 'Numeric Keypad';
+
+      if (mode === 'ALPHANUMERIC') {
+        var rows = [
+          ['1','2','3','4','5','6','7','8','9','0'],
+          ['Q','W','E','R','T','Y','U','I','O','P'],
+          ['A','S','D','F','G','H','J','K','L'],
+          ['Z','X','C','V','B','N','M','⌫']
+        ];
+        var html = '<div class="alpha-grid">';
+        rows.forEach(function (r) {
+          html += '<div class="alpha-row">';
+          r.forEach(function (k) {
+            if (k === '⌫') html += '<button class="alpha-key wide" onclick="backspaceCode()">⌫</button>';
+            else html += '<button class="alpha-key" onclick="appendCode(\'' + k + '\')">' + k + '</button>';
+          });
+          html += '</div>';
+        });
+        html += '<div class="alpha-row">' +
+          '<button class="alpha-key wide" onclick="clearCode()">Clear</button>' +
+          '<button class="alpha-key" onclick="appendCode(\'-\')">-</button>' +
+          '<button class="alpha-key submit" onclick="submitCode()">Submit Code</button>' +
+          '</div></div>';
+        container.innerHTML = html;
+      } else {
+        var keys = ['1','2','3','4','5','6','7','8','9','CLEAR','0','⌫'];
+        var nhtml = '<div class="num-grid">';
+        keys.forEach(function (k) {
+          if (k === 'CLEAR') nhtml += '<button class="key-btn secondary" onclick="clearCode()">Clear</button>';
+          else if (k === '⌫') nhtml += '<button class="key-btn secondary" onclick="backspaceCode()">⌫</button>';
+          else nhtml += '<button class="key-btn" onclick="appendCode(\'' + k + '\')">' + k + '</button>';
+        });
+        nhtml += '</div><button class="key-btn submit" style="width:100%;margin-top:10px;" onclick="submitCode()">Submit Code</button>';
+        container.innerHTML = nhtml;
+      }
+    }
+
+    function appendCode(ch) {
+      if (CODE_INPUT.length >= 16) return;
+      MRTimer.playSound('key');
+      CODE_INPUT += ch;
+      updateCodeBox();
+    }
+    function backspaceCode() {
+      CODE_INPUT = CODE_INPUT.slice(0, -1);
+      updateCodeBox();
+    }
+    function clearCode() {
+      CODE_INPUT = '';
+      setCodeFeedback('', '');
+      updateCodeBox();
+    }
+    function updateCodeBox() {
+      var box = document.getElementById('codeBox');
+      if (!CODE_INPUT) {
+        box.textContent = 'Tap code below...';
+        box.classList.add('placeholder');
+      } else {
+        box.textContent = CODE_INPUT;
+        box.classList.remove('placeholder');
+      }
+    }
+    function setCodeFeedback(msg, cls) {
+      var el = document.getElementById('codeFeedback');
+      el.textContent = msg;
+      el.className = 'code-feedback ' + (cls || '');
+    }
+
+    async function submitCode(overrideCode) {
+      var entered = String(overrideCode || CODE_INPUT || '').trim().toUpperCase();
+      if (!entered || !CURRENT_ROOM || !ROOM_STATE) return;
+
+      // 1. Check Win Code
+      if (CURRENT_ROOM.winCode && entered === CURRENT_ROOM.winCode.toUpperCase()) {
+        CODE_INPUT = '';
+        updateCodeBox();
+        setCodeFeedback('WIN CODE ACCEPTED!', 'ok');
+        await MRTimer.updateRoomFields(CURRENT_STORE.storeId, CURRENT_ROOM.roomId, {
+          status: 'ESCAPED',
+          endedAtMs: Date.now(),
+          winMethod: 'WIN_CODE'
+        });
+        return;
+      }
+
+      // 2. Check Hints & Media Clues
+      var match = (MASTER_CONFIG.hints || []).find(function (h) {
+        return h.roomId === CURRENT_ROOM.roomId && h.code.toUpperCase() === entered;
+      });
+
+      if (!match) {
+        MRTimer.playSound('error');
+        setCodeFeedback('Code "' + entered + '" not recognized — try again.', 'err');
+        return;
+      }
+
+      CODE_INPUT = '';
+      updateCodeBox();
+      setCodeFeedback('Unlocked: ' + match.title, 'ok');
+      MRTimer.playSound('hint');
+
+      var existing = (ROOM_STATE.unlockedHints || []).slice();
+      var already = existing.some(function (x) { return x.code === match.code; });
+      var entry = {
+        code: match.code,
+        title: match.title,
+        clueType: match.clueType,
+        mediaUrl: match.mediaUrl,
+        textContent: match.textContent,
+        nextHintCode: match.nextHintCode || '',
+        countAsHint: match.countAsHint !== false,
+        unlockedAtMs: Date.now(),
+        source: 'PLAYER'
+      };
+      if (!already) {
+        existing.push(entry);
+        await MRTimer.updateRoomFields(CURRENT_STORE.storeId, CURRENT_ROOM.roomId, { unlockedHints: existing });
+      }
+      openClueViewer(entry);
+    }
+
+    /* =========================================================================
+     * CLUE INVENTORY & VIEWER (With 1-Tap Next Hint Chaining!)
+     * ========================================================================= */
+    function openInventoryModal() {
+      document.getElementById('liveBanner').classList.remove('show');
+      renderInventory();
+      document.getElementById('inventoryModal').classList.add('open');
+    }
+    function setInvFilter(f) {
+      INV_FILTER = f;
+      document.getElementById('invTabAll').classList.toggle('active', f === 'ALL');
+      document.getElementById('invTabHints').classList.toggle('active', f === 'HINTS');
+      document.getElementById('invTabMedia').classList.toggle('active', f === 'MEDIA');
+      renderInventory();
+    }
+    function renderInventory() {
+      var grid = document.getElementById('inventoryGrid');
+      var list = (ROOM_STATE && ROOM_STATE.unlockedHints) || [];
+      var filtered = list.filter(function (item) {
+        if (INV_FILTER === 'HINTS') return item.countAsHint !== false;
+        if (INV_FILTER === 'MEDIA') return item.countAsHint === false;
+        return true;
+      });
+
+      if (!filtered.length) {
+        grid.innerHTML = '<p style="color:var(--muted);grid-column:1/-1;">No clues unlocked yet. Enter a hint code or evidence code on the keypad!</p>';
+        return;
+      }
+
+      grid.innerHTML = filtered.map(function (item) {
+        var isMedia = item.clueType === 'VIDEO_CLUE' || item.clueType === 'AUDIO_CLUE';
+        var tagCls = isMedia ? 'clue-tag media' : 'clue-tag';
+        var tagLbl = isMedia ? (item.clueType === 'VIDEO_CLUE' ? 'Evidence Video' : 'Audio Clue') : ('Hint • ' + item.code);
+        var nextBtn = '';
+        if (item.nextHintCode) {
+          var nextUnlocked = list.some(function (x) { return x.code === item.nextHintCode; });
+          if (!nextUnlocked) {
+            nextBtn = '<button class="btn-sm crimson" onclick="submitCode(\'' + MRTimer.escapeHtml(item.nextHintCode) + '\')">Unlock Next Hint (' + MRTimer.escapeHtml(item.nextHintCode) + ') →</button>';
+          }
+        }
+        return '<div class="clue-card">' +
+          '<span class="' + tagCls + '">' + MRTimer.escapeHtml(tagLbl) + '</span>' +
+          '<h3>' + MRTimer.escapeHtml(item.title) + '</h3>' +
+          '<p>' + MRTimer.escapeHtml(item.textContent || 'Tap View to inspect this clue.') + '</p>' +
+          '<div class="clue-actions">' +
+            '<button class="btn-sm" onclick="viewInventoryCode(\'' + MRTimer.escapeHtml(item.code) + '\')">View Clue</button>' +
+            nextBtn +
+          '</div></div>';
+      }).join('');
+    }
+
+    function viewInventoryCode(code) {
+      var list = (ROOM_STATE && ROOM_STATE.unlockedHints) || [];
+      var found = list.find(function (x) { return x.code === code; });
+      if (found) openClueViewer(found);
+    }
+
+    async function openClueViewer(item) {
+      document.getElementById('clueViewerTitle').textContent = item.title;
+      var body = document.getElementById('clueViewerBody');
+      var html = '';
+
+      if (item.clueType === 'VIDEO_CLUE' && item.mediaUrl) {
+        var vUrl = await MRTimer.resolveCachedMediaUrl(item.mediaUrl);
+        html += '<video class="clue-viewer-media" controls autoplay playsinline src="' + MRTimer.escapeHtml(vUrl) + '"></video>';
+      } else if (item.clueType === 'AUDIO_CLUE' && item.mediaUrl) {
+        html += '<audio controls autoplay style="width:100%;" src="' + MRTimer.escapeHtml(item.mediaUrl) + '"></audio>';
+      } else if (item.mediaUrl) {
+        html += '<img class="clue-viewer-media" src="' + MRTimer.escapeHtml(item.mediaUrl) + '" alt="Clue" />';
+      }
+
+      if (item.textContent) {
+        html += '<p style="font-size:1.05rem;line-height:1.55;color:#ececf4;">' + MRTimer.escapeHtml(item.textContent) + '</p>';
+      }
+
+      if (item.nextHintCode) {
+        var list = (ROOM_STATE && ROOM_STATE.unlockedHints) || [];
+        var already = list.some(function (x) { return x.code === item.nextHintCode; });
+        html += '<div style="margin-top:8px;padding:12px;border-radius:12px;background:#202028;border:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;">' +
+          '<span style="font-size:0.9rem;color:var(--muted);">Still stuck on this puzzle? Next hint code: <strong style="color:#fff;">' + MRTimer.escapeHtml(item.nextHintCode) + '</strong></span>' +
+          '<button class="btn-sm crimson" onclick="submitCode(\'' + MRTimer.escapeHtml(item.nextHintCode) + '\')">' + (already ? 'View Next Hint →' : 'Unlock Next Hint →') + '</button>' +
+          '</div>';
+      }
+
+      body.innerHTML = html;
+      document.getElementById('clueViewerModal').classList.add('open');
+    }
+
+    function closeClueViewer() {
+      var body = document.getElementById('clueViewerBody');
+      var media = body.querySelectorAll('video, audio');
+      for (var i = 0; i < media.length; i++) media[i].pause();
+      document.getElementById('clueViewerModal').classList.remove('open');
+    }
+
+    /* =========================================================================
+     * SESSION NOTEPAD (Sketchpad + Typed Notes — Auto-Wipes on Room Reset!)
+     * ========================================================================= */
+    var PAD_CTX = null;
+    var PAD_DRAWING = false;
+    var PAD_COLOR = '#ffffff';
+    var PAD_ERASER = false;
+    var TYPED_NOTES = '';
+
+    function padStorageKey(suffix) {
+      return 'mr_pad_' + (LAST_SESSION_ID || 'default') + '_' + suffix;
+    }
+
+    function initSketchpad() {
+      var canvas = document.getElementById('sketchCanvas');
+      PAD_CTX = canvas.getContext('2d');
+
+      function getPos(e) {
+        var rect = canvas.getBoundingClientRect();
+        var clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        var clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return {
+          x: (clientX - rect.left) * (canvas.width / rect.width),
+          y: (clientY - rect.top) * (canvas.height / rect.height)
+        };
+      }
+      function start(e) {
+        e.preventDefault();
+        PAD_DRAWING = true;
+        var p = getPos(e);
+        PAD_CTX.beginPath();
+        PAD_CTX.moveTo(p.x, p.y);
+      }
+      function move(e) {
+        if (!PAD_DRAWING) return;
+        e.preventDefault();
+        var p = getPos(e);
+        PAD_CTX.lineCap = 'round';
+        PAD_CTX.lineJoin = 'round';
+        PAD_CTX.lineWidth = PAD_ERASER ? 24 : 4;
+        PAD_CTX.strokeStyle = PAD_ERASER ? '#101014' : PAD_COLOR;
+        PAD_CTX.lineTo(p.x, p.y);
+        PAD_CTX.stroke();
+      }
+      function end() {
+        if (!PAD_DRAWING) return;
+        PAD_DRAWING = false;
+        try { localStorage.setItem(padStorageKey('draw'), canvas.toDataURL()); } catch (e) {}
+      }
+
+      canvas.addEventListener('pointerdown', start);
+      canvas.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', end);
+    }
+
+    function openNotepadModal() {
+      document.getElementById('notepadModal').classList.add('open');
+      resizeSketchCanvas();
+      loadSessionNotepad();
+    }
+    function resizeSketchCanvas() {
+      var canvas = document.getElementById('sketchCanvas');
+      if (canvas.width < 100) {
+        canvas.width = 860;
+        canvas.height = 420;
+      }
+    }
+    function loadSessionNotepad() {
+      resizeSketchCanvas();
+      var canvas = document.getElementById('sketchCanvas');
+      PAD_CTX.fillStyle = '#101014';
+      PAD_CTX.fillRect(0, 0, canvas.width, canvas.height);
+      var savedDraw = localStorage.getItem(padStorageKey('draw'));
+      if (savedDraw) {
+        var img = new Image();
+        img.onload = function () { PAD_CTX.drawImage(img, 0, 0); };
+        img.src = savedDraw;
+      }
+      TYPED_NOTES = localStorage.getItem(padStorageKey('text')) || '';
+      renderTypedNotes();
+    }
+    function clearSessionNotepadStorage() {
+      Object.keys(localStorage).forEach(function (k) {
+        if (k.indexOf('mr_pad_') === 0) localStorage.removeItem(k);
+      });
+      TYPED_NOTES = '';
+    }
+    function switchPadTab(tab) {
+      document.getElementById('padTabDraw').classList.toggle('active', tab === 'DRAW');
+      document.getElementById('padTabType').classList.toggle('active', tab === 'TYPE');
+      document.getElementById('sketchCanvas').style.display = tab === 'DRAW' ? 'block' : 'none';
+      document.getElementById('drawControls').style.display = tab === 'DRAW' ? 'flex' : 'none';
+      document.getElementById('typedNotesBox').style.display = tab === 'TYPE' ? 'block' : 'none';
+      document.getElementById('typeControls').style.display = tab === 'TYPE' ? 'flex' : 'none';
+    }
+    function setPenColor(hex, btn) {
+      PAD_ERASER = false;
+      PAD_COLOR = hex;
+      document.querySelectorAll('.color-dot').forEach(function (d) { d.classList.remove('active'); });
+      if (btn) btn.classList.add('active');
+    }
+    function setPenEraser() { PAD_ERASER = true; }
+    function clearSketchpad() {
+      var canvas = document.getElementById('sketchCanvas');
+      PAD_CTX.fillStyle = '#101014';
+      PAD_CTX.fillRect(0, 0, canvas.width, canvas.height);
+      localStorage.removeItem(padStorageKey('draw'));
+    }
+    function renderTypedNotes() {
+      var box = document.getElementById('typedNotesBox');
+      box.textContent = TYPED_NOTES || 'Tap "+ Add / Edit Note" to type notes with the in-app keyboard...';
+      box.style.color = TYPED_NOTES ? '#ffffff' : '#6c6c7c';
+    }
+    function openNotepadKeyboard() {
+      openInAppKb('Add a note line...', '', function (val) {
+        if (!val.trim()) return;
+        TYPED_NOTES = (TYPED_NOTES ? TYPED_NOTES + '\n• ' : '• ') + val.trim();
+        localStorage.setItem(padStorageKey('text'), TYPED_NOTES);
+        renderTypedNotes();
+      }, 'Save Note');
+    }
+    function clearTypedNotes() {
+      TYPED_NOTES = '';
+      localStorage.removeItem(padStorageKey('text'));
+      renderTypedNotes();
+    }
+
+    /* =========================================================================
+     * ASK GAME MASTER (Quick Chats + Custom In-App Keyboard)
+     * ========================================================================= */
+    function renderPlayerQuickChats() {
+      var box = document.getElementById('playerQuickChats');
+      var list = (MASTER_CONFIG.quickChats || []).filter(function (c) { return c.role === 'PLAYER'; });
+      box.innerHTML = list.map(function (c, idx) {
+        return '<button class="quick-chip" onclick="sendPlayerQuickChat(' + idx + ')">' + MRTimer.escapeHtml(c.label) + '</button>';
+      }).join('');
+    }
+    function openChatModal() {
+      document.getElementById('liveBanner').classList.remove('show');
+      renderChatList();
+      document.getElementById('chatModal').classList.add('open');
+      if (ROOM_STATE && ROOM_STATE.unreadForPlayer > 0) {
+        MRTimer.updateRoomFields(CURRENT_STORE.storeId, CURRENT_ROOM.roomId, { unreadForPlayer: 0 });
+      }
+    }
+    function renderChatList() {
+      var el = document.getElementById('chatList');
+      var msgs = (ROOM_STATE && ROOM_STATE.chatMessages) || [];
+      if (!msgs.length) {
+        el.innerHTML = '<p style="color:var(--muted);text-align:center;margin:auto;">Tap a Quick Message below or write a custom message to reach your Game Master.</p>';
+        return;
+      }
+      el.innerHTML = msgs.map(function (m) {
+        var cls = m.sender === 'PLAYER' ? 'player' : 'master';
+        var who = m.sender === 'PLAYER' ? 'Your Team' : 'Game Master';
+        var t = new Date(m.tsMs || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        return '<div class="chat-bubble ' + cls + '">' +
+          '<div>' + MRTimer.escapeHtml(m.text) + '</div>' +
+          '<div class="chat-meta">' + who + ' • ' + t + '</div></div>';
+      }).join('');
+      el.scrollTop = el.scrollHeight;
+    }
+    function sendPlayerQuickChat(idx) {
+      var list = (MASTER_CONFIG.quickChats || []).filter(function (c) { return c.role === 'PLAYER'; });
+      if (list[idx]) sendPlayerChatMessage(list[idx].text);
+    }
+    function openCustomChatKeyboard() {
+      openInAppKb('Type message for Game Master...', '', function (val) {
+        if (val.trim()) sendPlayerChatMessage(val.trim());
+      }, 'Send');
+    }
+    async function sendPlayerChatMessage(text) {
+      if (!ROOM_STATE) return;
+      var msgs = (ROOM_STATE.chatMessages || []).slice();
+      var now = Date.now();
+      msgs.push({ id: 'm_' + now, sender: 'PLAYER', text: text, tsMs: now });
+      await MRTimer.updateRoomFields(CURRENT_STORE.storeId, CURRENT_ROOM.roomId, {
+        chatMessages: msgs,
+        unreadForMaster: (Number(ROOM_STATE.unreadForMaster) || 0) + 1,
+        gmContactCount: (Number(ROOM_STATE.gmContactCount) || 0) + 1,
+        lastPlayerPingMs: ROOM_STATE.lastPlayerPingMs || now
+      });
+    }
+
+    /* =========================================================================
+     * FAKE PHONE / TEXTING MINI-APP (Auto-Reply from Sheet + Live GM Override)
+     * ========================================================================= */
+    function openPhoneModal() {
+      renderPhoneUi();
+      document.getElementById('phoneModal').classList.add('open');
+    }
+    function renderPhoneUi() {
+      var threads = (ROOM_STATE && ROOM_STATE.phoneThreads) || {};
+      var keys = Object.keys(threads);
+      var listEl = document.getElementById('phoneContactsList');
+
+      if (!keys.length) {
+        listEl.innerHTML = '<p style="color:var(--muted);font-size:0.82rem;padding:8px;">No messages yet. Tap "+ Text New Number" to message a phone number you found in the room.</p>';
+      } else {
+        if (!ACTIVE_PHONE_NUM || !threads[ACTIVE_PHONE_NUM]) ACTIVE_PHONE_NUM = keys[0];
+        listEl.innerHTML = keys.map(function (num) {
+          var th = threads[num];
+          var cls = num === ACTIVE_PHONE_NUM ? 'phone-contact active' : 'phone-contact';
+          return '<button class="' + cls + '" onclick="selectPhoneThread(\'' + num + '\')">' +
+            '<div style="font-weight:700;font-size:0.9rem;">' + MRTimer.escapeHtml(th.contactName || th.displayNumber) + '</div>' +
+            '<div style="font-size:0.78rem;color:var(--muted);">' + MRTimer.escapeHtml(th.displayNumber || num) + '</div></button>';
+        }).join('');
+      }
+
+      var msgEl = document.getElementById('phoneMessagesList');
+      var headerEl = document.getElementById('phoneThreadHeader');
+      var composeBtn = document.getElementById('phoneComposeBtn');
+
+      if (ACTIVE_PHONE_NUM && threads[ACTIVE_PHONE_NUM]) {
+        var active = threads[ACTIVE_PHONE_NUM];
+        headerEl.textContent = (active.contactName || 'Unknown') + ' (' + (active.displayNumber || ACTIVE_PHONE_NUM) + ')';
+        composeBtn.style.display = 'inline-flex';
+        var msgs = active.messages || [];
+        msgEl.innerHTML = msgs.map(function (m) {
+          var cls = m.sender === 'PLAYER' ? 'player' : 'master';
+          return '<div class="chat-bubble ' + cls + '">' + MRTimer.escapeHtml(m.text) + '</div>';
+        }).join('');
+        msgEl.scrollTop = msgEl.scrollHeight;
+      } else {
+        headerEl.textContent = 'Enter an in-game phone number to start texting';
+        composeBtn.style.display = 'none';
+        msgEl.innerHTML = '';
+      }
+    }
+    function selectPhoneThread(num) {
+      ACTIVE_PHONE_NUM = num;
+      renderPhoneUi();
+    }
+    function openNewPhoneNumberKb() {
+      openInAppKb('Enter phone number (e.g., 555-0194)...', '', function (numVal) {
+        var norm = MRTimer.normalizePhone(numVal);
+        if (!norm) return;
+        ACTIVE_PHONE_NUM = norm;
+        var threads = Object.assign({}, (ROOM_STATE && ROOM_STATE.phoneThreads) || {});
+        if (!threads[norm]) {
+          var match = MRTimer.findPhoneAutoReply(MASTER_CONFIG.phoneScripts, CURRENT_ROOM.roomId, norm, '');
+          threads[norm] = {
+            displayNumber: (match && match.displayNumber) || numVal.trim(),
+            contactName: (match && match.contactName) || 'Unknown Number',
+            messages: []
+          };
+          MRTimer.updateRoomFields(CURRENT_STORE.storeId, CURRENT_ROOM.roomId, { phoneThreads: threads });
+        }
+        renderPhoneUi();
+        openPhoneMessageKb();
+      }, 'Next', true);
+    }
+    function openPhoneMessageKb() {
+      if (!ACTIVE_PHONE_NUM) return;
+      openInAppKb('Type your text message...', '', async function (txt) {
+        if (!txt.trim()) return;
+        var num = ACTIVE_PHONE_NUM;
+        var threads = JSON.parse(JSON.stringify((ROOM_STATE && ROOM_STATE.phoneThreads) || {}));
+        if (!threads[num]) threads[num] = { displayNumber: num, contactName: 'Unknown', messages: [] };
+        threads[num].messages.push({ sender: 'PLAYER', text: txt.trim(), tsMs: Date.now() });
+        await MRTimer.updateRoomFields(CURRENT_STORE.storeId, CURRENT_ROOM.roomId, { phoneThreads: threads });
+
+        // Check Sheet auto-reply script
+        var auto = MRTimer.findPhoneAutoReply(MASTER_CONFIG.phoneScripts, CURRENT_ROOM.roomId, num, txt.trim());
+        var pill = document.getElementById('phoneTypingPill');
+        pill.classList.add('show');
+        setTimeout(async function () {
+          pill.classList.remove('show');
+          var latest = JSON.parse(JSON.stringify((ROOM_STATE && ROOM_STATE.phoneThreads) || threads));
+          if (!latest[num]) return;
+          var reply = auto ? auto.replyText : 'No response from this number. Double-check the number you found in the room.';
+          if (auto && auto.contactName) latest[num].contactName = auto.contactName;
+          latest[num].messages.push({ sender: 'CONTACT', text: reply, tsMs: Date.now() });
+          MRTimer.playSound('chat');
+          await MRTimer.updateRoomFields(CURRENT_STORE.storeId, CURRENT_ROOM.roomId, { phoneThreads: latest });
+        }, 1600);
+      }, 'Send Text');
+    }
+
+    /* =========================================================================
+     * CAMERA MODAL (Future-Proofed)
+     * ========================================================================= */
+    var CAM_STREAM = null;
+    async function openCameraModal() {
+      document.getElementById('cameraModal').classList.add('open');
+      var status = document.getElementById('cameraStatus');
+      try {
+        CAM_STREAM = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+        document.getElementById('cameraPreview').srcObject = CAM_STREAM;
+        status.textContent = 'Camera active — ready for visual or QR puzzle clues.';
+      } catch (e) {
+        status.textContent = 'Camera permission not granted or no camera available on this device.';
+      }
+    }
+    function closeCameraModal() {
+      if (CAM_STREAM) {
+        CAM_STREAM.getTracks().forEach(function (t) { t.stop(); });
+        CAM_STREAM = null;
+      }
+      document.getElementById('cameraPreview').srcObject = null;
+      document.getElementById('cameraModal').classList.remove('open');
+    }
+
+    /* =========================================================================
+     * ADMIN PIN LOCK & TABLET SETUP
+     * ========================================================================= */
+    var ADMIN_PIN_ENTRY = '';
+
+    function buildAdminPinPad() {
+      var pad = document.getElementById('adminPinPad');
+      var keys = ['1','2','3','4','5','6','7','8','9','Clear','0','OK'];
+      pad.innerHTML = keys.map(function (k) {
+        if (k === 'Clear') return '<button class="key-btn secondary" onclick="adminPinKey(\'CLEAR\')">Clear</button>';
+        if (k === 'OK') return '<button class="key-btn submit" onclick="verifyAdminPin()">Unlock</button>';
+        return '<button class="key-btn" onclick="adminPinKey(\'' + k + '\')">' + k + '</button>';
+      }).join('');
+    }
+    function openAdminPinModal() {
+      ADMIN_PIN_ENTRY = '';
+      document.getElementById('adminPinDisplay').textContent = 'Enter PIN';
+      document.getElementById('adminPinDisplay').classList.add('placeholder');
+      document.getElementById('adminPinErr').textContent = '';
+      document.getElementById('adminPinView').style.display = 'flex';
+      document.getElementById('adminSettingsView').style.display = 'none';
+      document.getElementById('adminModal').classList.add('open');
+    }
+    function adminPinKey(k) {
+      if (k === 'CLEAR') ADMIN_PIN_ENTRY = '';
+      else if (ADMIN_PIN_ENTRY.length < 8) ADMIN_PIN_ENTRY += k;
+      var disp = document.getElementById('adminPinDisplay');
+      if (!ADMIN_PIN_ENTRY) { disp.textContent = 'Enter PIN'; disp.classList.add('placeholder'); }
+      else { disp.textContent = '•'.repeat(ADMIN_PIN_ENTRY.length); disp.classList.remove('placeholder'); }
+    }
+    function verifyAdminPin() {
+      var expected = (MASTER_CONFIG && MASTER_CONFIG.settings && MASTER_CONFIG.settings.adminPin) || '2026';
+      if (ADMIN_PIN_ENTRY === String(expected)) {
+        document.getElementById('adminPinView').style.display = 'none';
+        document.getElementById('adminSettingsView').style.display = 'flex';
+        populateAdminSelectors();
+      } else {
+        MRTimer.playSound('error');
+        document.getElementById('adminPinErr').textContent = 'Incorrect Admin PIN.';
+        ADMIN_PIN_ENTRY = '';
+        adminPinKey('CLEAR');
+      }
+    }
+    function populateAdminSelectors() {
+      var sSel = document.getElementById('adminStoreSelect');
+      sSel.innerHTML = MASTER_CONFIG.stores.map(function (s) {
+        return '<option value="' + MRTimer.escapeHtml(s.storeId) + '"' + (CURRENT_STORE && s.storeId === CURRENT_STORE.storeId ? ' selected' : '') + '>' + MRTimer.escapeHtml(s.storeName) + '</option>';
+      }).join('');
+      populateAdminRooms();
+    }
+    function populateAdminRooms() {
+      var storeId = document.getElementById('adminStoreSelect').value;
+      var store = MASTER_CONFIG.stores.find(function (s) { return s.storeId === storeId; });
+      var allowed = (store && store.activeRooms && store.activeRooms.length) ? store.activeRooms : null;
+      var rooms = MASTER_CONFIG.rooms.filter(function (r) {
+        return !allowed || allowed.indexOf(r.roomName) >= 0 || allowed.indexOf(r.roomId) >= 0;
+      });
+      var rSel = document.getElementById('adminRoomSelect');
+      rSel.innerHTML = rooms.map(function (r) {
+        return '<option value="' + MRTimer.escapeHtml(r.roomId) + '"' + (CURRENT_ROOM && r.roomId === CURRENT_ROOM.roomId ? ' selected' : '') + '>' + MRTimer.escapeHtml(r.roomName) + '</option>';
+      }).join('');
+    }
+    function saveTabletAssignment() {
+      var sId = document.getElementById('adminStoreSelect').value;
+      var rId = document.getElementById('adminRoomSelect').value;
+      localStorage.setItem('mr_player_store_id', sId);
+      localStorage.setItem('mr_player_room_id', rId);
+      CURRENT_STORE = MASTER_CONFIG.stores.find(function (s) { return s.storeId === sId; });
+      CURRENT_ROOM = MASTER_CONFIG.rooms.find(function (r) { return r.roomId === rId; });
+      LAST_SESSION_ID = '';
+      LAST_STATUS = '';
+      applyRoomThemeAndTools();
+      subscribeActiveRoom();
+      closeModal('adminModal');
+      cacheCurrentRoomVideos(true);
+    }
+    async function refreshConfigFromSheet() {
+      var msg = document.getElementById('adminStatusMsg');
+      msg.textContent = 'Refreshing from Google Sheets...';
+      MASTER_CONFIG = await MRTimer.loadMasterConfig(true);
+      CURRENT_STORE = MASTER_CONFIG.stores.find(function (s) { return CURRENT_STORE && s.storeId === CURRENT_STORE.storeId; }) || MASTER_CONFIG.stores[0];
+      CURRENT_ROOM = MASTER_CONFIG.rooms.find(function (r) { return CURRENT_ROOM && r.roomId === CURRENT_ROOM.roomId; }) || MASTER_CONFIG.rooms[0];
+      applyRoomThemeAndTools();
+      populateAdminSelectors();
+      msg.textContent = 'Config refreshed! (' + MASTER_CONFIG.rooms.length + ' rooms loaded)';
+    }
+    async function cacheCurrentRoomVideos(silent) {
+      if (!CURRENT_ROOM) return;
+      var urls = [CURRENT_ROOM.introVideoUrl, CURRENT_ROOM.winVideoUrl, CURRENT_ROOM.failVideoUrl];
+      (MASTER_CONFIG.hints || []).forEach(function (h) {
+        if (h.roomId === CURRENT_ROOM.roomId && h.clueType === 'VIDEO_CLUE' && h.mediaUrl) urls.push(h.mediaUrl);
+      });
+      var msg = document.getElementById('adminStatusMsg');
+      if (!silent) msg.textContent = 'Caching videos locally for zero-buffer playback...';
+      await MRTimer.precacheMediaUrls(urls, function (done, total) {
+        if (!silent) msg.textContent = 'Cached ' + done + ' of ' + total + ' video file(s).';
+      });
+    }
+
+    /* =========================================================================
+     * REUSABLE IN-APP KEYBOARD (Guarantees Android OS Keyboard Never Pops Up!)
+     * ========================================================================= */
+    var KB_VALUE = '';
+    var KB_PLACEHOLDER = '';
+    var KB_CALLBACK = null;
+
+    function openInAppKb(placeholder, initial, onDone, doneLabel, numericOnly) {
+      KB_VALUE = initial || '';
+      KB_PLACEHOLDER = placeholder || 'Type here...';
+      KB_CALLBACK = onDone;
+      renderKbPreview();
+
+      var rows = numericOnly
+        ? [['1','2','3'], ['4','5','6'], ['7','8','9'], ['-','0','⌫']]
+        : [
+            ['1','2','3','4','5','6','7','8','9','0'],
+            ['Q','W','E','R','T','Y','U','I','O','P'],
+            ['A','S','D','F','G','H','J','K','L'],
+            ['Z','X','C','V','B','N','M','?','!','⌫']
+          ];
+
+      var html = rows.map(function (r) {
+        return '<div class="kb-row">' + r.map(function (k) {
+          if (k === '⌫') return '<button class="kb-key action" onclick="kbBackspace()">⌫</button>';
+          return '<button class="kb-key" onclick="kbType(\'' + k + '\')">' + k + '</button>';
+        }).join('') + '</div>';
+      }).join('');
+
+      html += '<div class="kb-row">' +
+        '<button class="kb-key action" onclick="kbClear()">Clear</button>' +
+        (numericOnly ? '' : '<button class="kb-key space" onclick="kbType(\' \')">Space</button>') +
+        '<button class="kb-key done" onclick="kbSubmit()">' + MRTimer.escapeHtml(doneLabel || 'Done') + '</button>' +
+        '</div>';
+
+      document.getElementById('kbRows').innerHTML = html;
+      document.getElementById('inAppKbOverlay').classList.add('open');
+    }
+    function kbType(ch) { MRTimer.playSound('key'); KB_VALUE += ch; renderKbPreview(); }
+    function kbBackspace() { KB_VALUE = KB_VALUE.slice(0, -1); renderKbPreview(); }
+    function kbClear() { KB_VALUE = ''; renderKbPreview(); }
+    function renderKbPreview() {
+      var el = document.getElementById('kbPreview');
+      el.textContent = KB_VALUE || KB_PLACEHOLDER;
+      el.style.color = KB_VALUE ? '#ffffff' : '#6c6c7c';
+    }
+    function kbSubmit() {
+      var val = KB_VALUE;
+      var cb = KB_CALLBACK;
+      closeInAppKb();
+      if (cb) cb(val);
+    }
+    function closeInAppKb() {
+      document.getElementById('inAppKbOverlay').classList.remove('open');
+      KB_CALLBACK = null;
+    }
+
+    /* Sound & Modal Helpers */
+    function toggleSound() {
+      SOUND_ON = !SOUND_ON;
+      MRTimer.setSoundEnabled(SOUND_ON);
+      updateSoundButton();
+    }
+    function updateSoundButton() {
+      document.getElementById('soundToggleBtn').textContent = SOUND_ON ? '🔊' : '🔇';
+    }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    function closeAllModals() {
+      ['inventoryModal', 'clueViewerModal', 'notepadModal', 'chatModal', 'phoneModal', 'cameraModal', 'adminModal'].forEach(closeModal);
+    }
+
+    bootPlayer();
+  </script>
+</body>
+</html>

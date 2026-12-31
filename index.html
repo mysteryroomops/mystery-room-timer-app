@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mystery Room Timer App 3.0 — Launcher</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Sora:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #1b1b20 0%, #0f0f11 70%);
+      color: #f8f8fa;
+      font-family: 'Sora', sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      width: 100%;
+      max-width: 680px;
+      background: #17171b;
+      border: 1px solid #2a2a32;
+      border-top: 4px solid #c81e25;
+      border-radius: 18px;
+      padding: 36px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    h1 {
+      font-family: 'Bricolage Grotesque', sans-serif;
+      font-size: 2rem;
+      margin-bottom: 8px;
+    }
+    .sub {
+      color: #a4a4b2;
+      font-size: 0.95rem;
+      margin-bottom: 28px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+    a.launch {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      text-decoration: none;
+      color: #fff;
+      background: #202026;
+      border: 1px solid #32323d;
+      border-radius: 14px;
+      padding: 26px 20px;
+      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    a.launch:hover {
+      transform: translateY(-2px);
+      border-color: #c81e25;
+      background: #262024;
+    }
+    a.launch .badge {
+      display: inline-block;
+      align-self: center;
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(200, 30, 37, 0.2);
+      color: #ff6b72;
+    }
+    a.launch .title {
+      font-family: 'Bricolage Grotesque', sans-serif;
+      font-size: 1.35rem;
+      font-weight: 700;
+    }
+    a.launch .desc {
+      font-size: 0.85rem;
+      color: #b4b4c2;
+      line-height: 1.45;
+    }
+    @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Mystery Room Timer App 3.0</h1>
+    <p class="sub">Choose which tablet interface to launch. On store tablets, push each URL separately via Managed Google Play.</p>
+    <div class="grid">
+      <a class="launch" href="./player.html">
+        <span class="badge">In-Room Tablet</span>
+        <span class="title">Player App</span>
+        <span class="desc">Full-screen countdown timer, code keypad, Clue Inventory, Notepad, GM Chat, Found Footage &amp; Mini-Apps.</span>
+      </a>
+      <a class="launch" href="./master.html">
+        <span class="badge">Host / Front Desk</span>
+        <span class="title">Master App</span>
+        <span class="desc">Multi-room live control center: start/skip intro, push hints, add time, quick chat, win/fail &amp; phone intercept.</span>
+      </a>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "name": "Mystery Room Timer Manager",
+  "short_name": "Timer Manager",
+  "start_url": "./master.html",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#0f0f11",
+  "theme_color": "#c81e25",
+  "icons": [
+    {
+      "src": "timer-manager-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "timer-manager-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

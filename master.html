@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mystery Room — Timer Manager (Master App)</title>
+  <link rel="manifest" href="./manifest-master.json" />
+  <meta name="theme-color" content="#0f0f11" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="./config.js"></script>
+  <script src="./shared.js"></script>
+  <style>
+    :root {
+      --bg: #0f0f11;
+      --panel: #17171c;
+      --panel-2: #212129;
+      --border: rgba(255, 255, 255, 0.11);
+      --crimson: #c81e25;
+      --crimson-hover: #e0252d;
+      --text: #f8f8fa;
+      --muted: #9f9fb0;
+      --green: #22c55e;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text); font-family: 'Sora', sans-serif;
+    }
+
+    .shell { display: flex; flex-direction: column; width: 100%; height: 100%; }
+
+    /* Top Header */
+    .topbar {
+      height: 58px; flex-shrink: 0; padding: 0 20px;
+      background: #121216; border-bottom: 2px solid var(--crimson);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .brand-left { display: flex; align-items: center; gap: 12px; }
+    .brand-pill {
+      background: var(--crimson); color: #fff;
+      font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800;
+      font-size: 0.82rem; letter-spacing: 0.06em; padding: 5px 11px; border-radius: 7px;
+    }
+    .store-title { font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.25rem; font-weight: 700; }
+    .topbar-right { display: flex; align-items: center; gap: 10px; }
+    .pill-btn {
+      padding: 8px 14px; border-radius: 9px; background: var(--panel-2);
+      border: 1px solid var(--border); color: #fff; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+    }
+    .sync-pill {
+      display: flex; align-items: center; gap: 7px; font-size: 0.78rem; color: var(--muted);
+      background: var(--panel); border: 1px solid var(--border); padding: 6px 12px; border-radius: 999px;
+    }
+    .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+    .sync-dot.local { background: var(--amber); }
+
+    /* Main Two-Pane Layout */
+    .workspace {
+      flex: 1; min-height: 0;
+      display: grid; grid-template-columns: 360px 1fr;
+    }
+
+    /* Left Pane: Room Cards */
+    .rooms-pane {
+      background: #131318; border-right: 1px solid var(--border);
+      padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+    }
+    .pane-label {
+      font-size: 0.75rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--muted);
+    }
+    .room-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px; cursor: pointer; display: flex; flex-direction: column; gap: 8px;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .room-card.selected { border-color: var(--crimson); background: #21171a; }
+    .room-card.alert { animation: cardAlert 1.2s infinite; }
+    @keyframes cardAlert {
+      0%, 100% { border-color: var(--crimson); box-shadow: 0 0 0 0 rgba(200, 30, 37, 0.5); }
+      50% { border-color: #ff6b72; box-shadow: 0 0 18px 2px rgba(200, 30, 37, 0.55); }
+    }
+    .rc-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .rc-name { font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.08rem; font-weight: 700; }
+    .rc-clock {
+      font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.9rem; font-weight: 800;
+      font-variant-numeric: tabular-nums; line-height: 1;
+    }
+    .rc-meta { display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem; color: var(--muted); }
+
+    .badge {
+      font-size: 0.68rem; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+      text-transform: uppercase; letter-spacing: 0.06em; background: #2c2c36; color: #ddd;
+    }
+    .badge.ACTIVE { background: rgba(34, 197, 94, 0.22); color: #86efac; }
+    .badge.PAUSED { background: rgba(245, 158, 11, 0.22); color: #fde68a; }
+    .badge.INTRO { background: rgba(59, 130, 246, 0.22); color: #93c5fd; }
+    .badge.ESCAPED { background: rgba(34, 197, 94, 0.35); color: #bbf7d0; }
+    .badge.FAILED { background: rgba(200, 30, 37, 0.35); color: #fca5a5; }
+    .unread-pill {
+      background: var(--crimson); color: #fff; font-size: 0.72rem; font-weight: 700;
+      padding: 2px 8px; border-radius: 999px;
+    }
+
+    /* Right Pane: Active Room Command Console */
+    .detail-pane {
+      padding: 18px 22px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px;
+    }
+    .detail-hero {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+      padding: 18px 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    }
+    .detail-clock {
+      font-family: 'Bricolage Grotesque', sans-serif; font-size: 3.4rem; font-weight: 800;
+      font-variant-numeric: tabular-nums; line-height: 1;
+    }
+    .stats-row { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 8px; font-size: 0.82rem; color: var(--muted); }
+    .stats-row strong { color: #fff; }
+
+    /* Controls Grid */
+    .controls-box {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+      padding: 16px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .ctrl-btn {
+      padding: 11px 16px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--panel-2); color: #fff; font-size: 0.86rem; font-weight: 600; cursor: pointer;
+    }
+    .ctrl-btn:active { transform: scale(0.97); }
+    .ctrl-btn.primary { background: var(--crimson); border-color: var(--crimson); }
+    .ctrl-btn.green { background: #15803d; border-color: #16a34a; }
+    .ctrl-btn.amber { background: #b45309; border-color: #d97706; }
+    .ctrl-btn.danger { background: #7f1d1d; border-color: #b91c1c; }
+
+    .push-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .form-select, .form-input {
+      padding: 10px 12px; border-radius: 10px; background: #101014;
+      border: 1px solid var(--border); color: #fff; font-size: 0.9rem; font-family: 'Sora', sans-serif;
+    }
+    .form-select { flex: 1; min-width: 220px; }
+
+    /* Communication Panel (Chat + Phone Intercept) */
+    .comm-box {
+      flex: 1; min-height: 280px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+      padding: 16px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .tab-bar { display: flex; gap: 8px; }
+    .tab-pill {
+      padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--panel-2); color: var(--muted); font-size: 0.82rem; font-weight: 600; cursor: pointer;
+    }
+    .tab-pill.active { background: var(--crimson); border-color: var(--crimson); color: #fff; }
+
+    .chat-list {
+      flex: 1; min-height: 140px; max-height: 240px; overflow-y: auto;
+      background: #101014; border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .chat-bubble { max-width: 78%; padding: 9px 13px; border-radius: 12px; font-size: 0.88rem; line-height: 1.4; }
+    .chat-bubble.master { align-self: flex-end; background: var(--crimson); color: #fff; }
+    .chat-bubble.player { align-self: flex-start; background: #262632; color: #fff; }
+    .chat-meta { font-size: 0.68rem; opacity: 0.72; margin-top: 3px; }
+    .quick-grid { display: flex; flex-wrap: wrap; gap: 7px; }
+    .quick-chip {
+      padding: 8px 12px; border-radius: 9px; background: var(--panel-2);
+      border: 1px solid var(--border); color: #fff; font-size: 0.8rem; font-weight: 600; cursor: pointer;
+    }
+    .quick-chip:hover { border-color: var(--crimson); }
+    .send-row { display: flex; gap: 8px; }
+    .send-row .form-input { flex: 1; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 60;
+      background: rgba(8, 8, 11, 0.84); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 440px; background: var(--panel);
+      border: 1px solid var(--border); border-top: 3px solid var(--crimson);
+      border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px;
+    }
+
+    /* Activate Sound Banner */
+    #activateBanner {
+      background: rgba(200, 30, 37, 0.22); border-bottom: 1px solid var(--crimson);
+      padding: 8px 20px; font-size: 0.84rem; display: flex; justify-content: space-between; align-items: center;
+    }
+
+    @media (max-width: 900px) {
+      .workspace { grid-template-columns: 1fr; overflow-y: auto; }
+      .rooms-pane { border-right: none; border-bottom: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div id="activateBanner">
+      <span>🔔 Tap <strong>Enable Alerts &amp; Wake Lock</strong> so this Master tablet rings whenever a room contacts the Game Master.</span>
+      <button class="ctrl-btn primary" style="padding:6px 14px;" onclick="activateMaster()">Enable Alerts &amp; Wake Lock</button>
+    </div>
+
+    <header class="topbar">
+      <div class="brand-left">
+        <span class="brand-pill">TIMER MANAGER</span>
+        <span id="storeTitle" class="store-title">Loading Store...</span>
+      </div>
+      <div class="topbar-right">
+        <div class="sync-pill">
+          <span id="syncDot" class="sync-dot"></span>
+          <span id="syncText">Live Sync</span>
+        </div>
+        <button id="soundBtn" class="pill-btn" onclick="toggleSound()">🔔 Alerts On</button>
+        <button class="pill-btn" onclick="refreshSheetConfig()">↻ Refresh Sheet</button>
+        <button class="pill-btn" onclick="openStoreModal()">🔒 Store</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- Left: All Rooms Live Grid -->
+      <aside class="rooms-pane">
+        <div class="pane-label">Store Rooms</div>
+        <div id="roomsList" style="display:flex;flex-direction:column;gap:12px;"></div>
+      </aside>
+
+      <!-- Right: Selected Room Command Console -->
+      <main class="detail-pane" id="detailPane">
+        <div class="detail-hero">
+          <div>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <h2 id="selRoomName" style="font-family:'Bricolage Grotesque',sans-serif;font-size:1.6rem;">Select a Room</h2>
+              <span id="selStatusBadge" class="badge">STANDBY</span>
+            </div>
+            <div class="stats-row">
+              <span>Hints Used: <strong id="statHints">0</strong></span>
+              <span>Media Clues: <strong id="statMedia">0</strong></span>
+              <span>GM Contacts: <strong id="statContacts">0</strong></span>
+              <span>Bonus Time: <strong id="statBonus">0m</strong></span>
+            </div>
+          </div>
+          <div id="selClock" class="detail-clock">60:00</div>
+        </div>
+
+        <!-- Game Controls -->
+        <section class="controls-box">
+          <div class="pane-label">Timer &amp; Video Controls</div>
+          <div class="btn-row">
+            <button class="ctrl-btn green" onclick="cmdStartIntro()">▶ Start Intro + Timer</button>
+            <button class="ctrl-btn" onclick="cmdSkipIntro()">⏭ Skip Intro (Start Clock)</button>
+            <button id="pauseResumeBtn" class="ctrl-btn amber" onclick="cmdTogglePause()">⏸ Pause</button>
+            <button class="ctrl-btn" onclick="cmdAdjustTime(60)">+1 Min</button>
+            <button class="ctrl-btn" onclick="cmdAdjustTime(300)">+5 Min</button>
+            <button class="ctrl-btn" onclick="cmdAdjustTime(-60)">-1 Min</button>
+          </div>
+          <div class="btn-row">
+            <button class="ctrl-btn green" onclick="cmdTriggerWin()">🏆 Trigger Win (Win Video)</button>
+            <button class="ctrl-btn danger" onclick="cmdEndGameFail()">✖ End Game (Mission Failed)</button>
+            <button class="ctrl-btn" onclick="cmdResetRoom()">↺ Reset Room</button>
+          </div>
+          <div class="pane-label" style="margin-top:4px;">Push Hint or Media Clue to Room</div>
+          <div class="push-row">
+            <select id="pushHintSelect" class="form-select"></select>
+            <button class="ctrl-btn primary" onclick="cmdPushHint()">📤 Push to Room Screen</button>
+          </div>
+        </section>
+
+        <!-- Live Chat & Phone Intercept -->
+        <section class="comm-box">
+          <div class="tab-bar">
+            <button id="commTabChat" class="tab-pill active" onclick="switchCommTab('CHAT')">💬 Room Chat</button>
+            <button id="commTabPhone" class="tab-pill" style="display:none;" onclick="switchCommTab('PHONE')">📱 Phone Mini-App Intercept</button>
+          </div>
+
+          <!-- Chat View -->
+          <div id="commChatView" style="display:flex;flex-direction:column;gap:10px;flex:1;">
+            <div id="masterChatList" class="chat-list"></div>
+            <div id="masterQuickChats" class="quick-grid"></div>
+            <div class="send-row">
+              <input id="masterChatInput" class="form-input" placeholder="Type a custom message to the room..." onkeydown="if(event.key==='Enter') sendMasterCustomChat()" />
+              <button class="ctrl-btn primary" onclick="sendMasterCustomChat()">Send</button>
+            </div>
+          </div>
+
+          <!-- Phone Intercept View -->
+          <div id="commPhoneView" style="display:none;flex-direction:column;gap:10px;flex:1;">
+            <div style="display:flex;gap:8px;align-items:center;">
+              <select id="phoneThreadSelect" class="form-select" onchange="renderPhoneIntercept()"></select>
+            </div>
+            <div id="masterPhoneList" class="chat-list"></div>
+            <div class="send-row">
+              <input id="masterPhoneReplyInput" class="form-input" placeholder="Reply in-character as this phone contact..." onkeydown="if(event.key==='Enter') sendMasterPhoneReply()" />
+              <button class="ctrl-btn primary" onclick="sendMasterPhoneReply()">Reply as Contact</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Store Selector Modal (Admin PIN protected) -->
+  <div id="storeModal" class="modal-backdrop">
+    <div class="modal">
+      <h3 style="font-family:'Bricolage Grotesque',sans-serif;font-size:1.3rem;">🔒 Select Store Location</h3>
+      <input id="storeAdminPin" type="password" class="form-input" placeholder="Enter Admin PIN (default 2026)" />
+      <select id="storeSelect" class="form-select"></select>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button class="ctrl-btn" onclick="closeStoreModal()">Cancel</button>
+        <button class="ctrl-btn primary" onclick="saveMasterStore()">Save Store</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+     * MASTER APP ("TIMER MANAGER") CONTROLLER
+     * ========================================================================= */
+    var MASTER_CONFIG = null;
+    var CURRENT_STORE = null;
+    var STORE_ROOMS = [];
+    var ROOM_STATES = {};
+    var UNSUBS = [];
+    var SELECTED_ROOM_ID = '';
+    var COMM_TAB = 'CHAT';
+    var SOUND_ON = true;
+    var PREV_UNREAD = {};
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    }
+
+    async function bootMaster() {
+      MASTER_CONFIG = await MRTimer.loadMasterConfig(false);
+      SOUND_ON = MASTER_CONFIG.settings.soundEnabledDefault !== false;
+      MRTimer.configureSounds(SOUND_ON, MASTER_CONFIG.settings.sounds || {});
+
+      var savedStoreId = localStorage.getItem('mr_master_store_id');
+      CURRENT_STORE = MASTER_CONFIG.stores.find(function (s) { return s.storeId === savedStoreId; }) || MASTER_CONFIG.stores[0];
+
+      loadStoreRooms();
+      renderMasterQuickChats();
+      setInterval(tickAllClocks, 250);
+      MRTimer.flushPendingLogs();
+    }
+
+    function activateMaster() {
+      MRTimer.unlockAudio();
+      MRTimer.enableWakeLock();
+      document.getElementById('activateBanner').style.display = 'none';
+      MRTimer.playSound('chat');
+    }
+
+    function loadStoreRooms() {
+      UNSUBS.forEach(function (u) { try { u(); } catch (e) {} });
+      UNSUBS = [];
+      ROOM_STATES = {};
+      PREV_UNREAD = {};
+
+      document.getElementById('storeTitle').textContent = CURRENT_STORE ? CURRENT_STORE.storeName : 'No Store';
+      var allowed = (CURRENT_STORE && CURRENT_STORE.activeRooms && CURRENT_STORE.activeRooms.length) ? CURRENT_STORE.activeRooms : null;
+      STORE_ROOMS = (MASTER_CONFIG.rooms || []).filter(function (r) {
+        return !allowed || allowed.indexOf(r.roomName) >= 0 || allowed.indexOf(r.roomId) >= 0;
+      });
+
+      var rt = MRTimer.initRealtime();
+      document.getElementById('syncDot').classList.toggle('local', rt.isLocal);
+      document.getElementById('syncText').textContent = rt.isLocal ? 'Local Demo Sync' : 'Live Sync';
+
+      if (STORE_ROOMS.length && (!SELECTED_ROOM_ID || !STORE_ROOMS.some(function (r) { return r.roomId === SELECTED_ROOM_ID; }))) {
+        SELECTED_ROOM_ID = STORE_ROOMS[0].roomId;
+      }
+
+      STORE_ROOMS.forEach(function (room) {
+        ROOM_STATES[room.roomId] = MRTimer.createFreshRoomState(room);
+        var unsub = MRTimer.subscribeRoom(CURRENT_STORE.storeId, room.roomId, room, function (state) {
+          var prevU = PREV_UNREAD[room.roomId] || 0;
+          var curU = Number(state.unreadForMaster) || 0;
+          if (curU > prevU) {
+            MRTimer.playSound('gmBell');
+          }
+          PREV_UNREAD[room.roomId] = curU;
+          ROOM_STATES[room.roomId] = state;
+          renderRoomsList();
+          if (room.roomId === SELECTED_ROOM_ID) renderSelectedRoom();
+        });
+        UNSUBS.push(unsub);
+      });
+
+      renderRoomsList();
+      renderSelectedRoom();
+    }
+
+    function renderRoomsList() {
+      var el = document.getElementById('roomsList');
+      el.innerHTML = STORE_ROOMS.map(function (room) {
+        var st = ROOM_STATES[room.roomId] || MRTimer.createFreshRoomState(room);
+        var snap = MRTimer.computeTimerSnapshot(st, Date.now());
+        var unread = Number(st.unreadForMaster) || 0;
+        var hintsUsed = (st.unlockedHints || []).filter(function (h) { return h.countAsHint !== false; }).length;
+        var cls = 'room-card' + (room.roomId === SELECTED_ROOM_ID ? ' selected' : '') + (unread > 0 ? ' alert' : '');
+        return '<div class="' + cls + '" onclick="selectRoom(\'' + room.roomId + '\')">' +
+          '<div class="rc-top"><span class="rc-name">' + MRTimer.escapeHtml(room.roomName) + '</span>' +
+          '<span class="badge ' + st.status + '">' + st.status + '</span></div>' +
+          '<div class="rc-clock" data-room-clock="' + room.roomId + '">' + snap.formatted + '</div>' +
+          '<div class="rc-meta"><span>Hints: ' + hintsUsed + '</span>' +
+          (unread > 0 ? '<span class="unread-pill">🔔 ' + unread + ' GM Msg</span>' : '<span>Contacts: ' + (st.gmContactCount || 0) + '</span>') +
+          '</div></div>';
+      }).join('');
+    }
+
+    function selectRoom(roomId) {
+      SELECTED_ROOM_ID = roomId;
+      COMM_TAB = 'CHAT';
+      renderRoomsList();
+      renderSelectedRoom();
+      var st = ROOM_STATES[roomId];
+      if (st && st.unreadForMaster > 0) {
+        MRTimer.updateRoomFields(CURRENT_STORE.storeId, roomId, { unreadForMaster: 0 });
+      }
+    }
+
+    function getSelectedRoomMeta() {
+      return STORE_ROOMS.find(function (r) { return r.roomId === SELECTED_ROOM_ID; });
+    }
+    function getSelectedState() {
+      return ROOM_STATES[SELECTED_ROOM_ID];
+    }
+
+    function renderSelectedRoom() {
+      var room = getSelectedRoomMeta();
+      var st = getSelectedState();
+      if (!room || !st) return;
+
+      document.getElementById('selRoomName').textContent = room.roomName;
+      var badge = document.getElementById('selStatusBadge');
+      badge.className = 'badge ' + st.status;
+      badge.textContent = st.status;
+
+      var hintsUsed = (st.unlockedHints || []).filter(function (h) { return h.countAsHint !== false; }).length;
+      var mediaUsed = (st.unlockedHints || []).filter(function (h) { return h.countAsHint === false; }).length;
+      document.getElementById('statHints').textContent = String(hintsUsed);
+      document.getElementById('statMedia').textContent = String(mediaUsed);
+      document.getElementById('statContacts').textContent = String(st.gmContactCount || 0);
+      document.getElementById('statBonus').textContent = Math.round((Number(st.bonusSeconds) || 0) / 60) + 'm';
+
+      document.getElementById('pauseResumeBtn').textContent = st.status === 'PAUSED' ? '▶ Resume' : '⏸ Pause';
+
+      // Populate Push Hint dropdown
+      var roomHints = (MASTER_CONFIG.hints || []).filter(function (h) { return h.roomId === room.roomId; });
+      var hSel = document.getElementById('pushHintSelect');
+      hSel.innerHTML = roomHints.length
+        ? roomHints.map(function (h) {
+            return '<option value="' + MRTimer.escapeHtml(h.code) + '">[' + MRTimer.escapeHtml(h.code) + '] ' + MRTimer.escapeHtml(h.title) + ' (' + h.clueType + ')</option>';
+          }).join('')
+        : '<option value="">No hints configured for this room in Sheet</option>';
+
+      // Show/Hide Phone Intercept tab
+      var hasPhone = (room.enabledMiniApps || []).indexOf('PHONE') >= 0;
+      document.getElementById('commTabPhone').style.display = hasPhone ? 'inline-block' : 'none';
+      if (!hasPhone && COMM_TAB === 'PHONE') COMM_TAB = 'CHAT';
+      switchCommTab(COMM_TAB);
+
+      renderMasterChat();
+      if (hasPhone) renderPhoneIntercept();
+    }
+
+    function tickAllClocks() {
+      STORE_ROOMS.forEach(function (room) {
+        var st = ROOM_STATES[room.roomId];
+        if (!st) return;
+        var snap = MRTimer.computeTimerSnapshot(st, Date.now());
+        var cardClock = document.querySelector('[data-room-clock="' + room.roomId + '"]');
+        if (cardClock) cardClock.textContent = snap.formatted;
+        if (room.roomId === SELECTED_ROOM_ID) {
+          document.getElementById('selClock').textContent = snap.formatted;
+        }
+      });
+    }
+
+    /* =========================================================================
+     * MASTER GAME CONTROLS
+     * ========================================================================= */
+    async function cmdStartIntro() {
+      var room = getSelectedRoomMeta();
+      if (!room) return;
+      var fresh = MRTimer.createFreshRoomState(room);
+      fresh.status = 'INTRO';
+      fresh.introSkipped = false;
+      await MRTimer.saveRoomState(CURRENT_STORE.storeId, room.roomId, fresh);
+    }
+
+    async function cmdSkipIntro() {
+      var room = getSelectedRoomMeta();
+      var st = getSelectedState();
+      if (!room) return;
+      if (!st || st.status === 'STANDBY' || st.status === 'ESCAPED' || st.status === 'FAILED') {
+        var fresh = MRTimer.createFreshRoomState(room);
+        fresh.status = 'ACTIVE';
+        fresh.introSkipped = true;
+        fresh.startedAtMs = Date.now();
+        await MRTimer.saveRoomState(CURRENT_STORE.storeId, room.roomId, fresh);
+      } else {
+        await MRTimer.updateRoomFields(CURRENT_STORE.storeId, room.roomId, {
+          status: 'ACTIVE',
+          introSkipped: true,
+          startedAtMs: st.startedAtMs || Date.now(),
+          pausedAtMs: null
+        });
+      }
+    }
+
+    async function cmdTogglePause() {
+      var st = getSelectedState();
+      if (!st) return;
+      if (st.status === 'ACTIVE') {
+        await MRTimer.updateRoomFields(CURRENT_STORE.storeId, SELECTED_ROOM_ID, {
+          status: 'PAUSED',
+          pausedAtMs: Date.now()
+        });
+      } else if (st.status === 'PAUSED') {
+        var pausedDur = st.pausedAtMs ? (Date.now() - st.pausedAtMs) : 0;
+        await MRTimer.updateRoomFields(CURRENT_STORE.storeId, SELECTED_ROOM_ID, {
+          status: 'ACTIVE',
+          pausedAtMs: null,
+          totalPausedMs: (Number(st.totalPausedMs) || 0) + pausedDur
+        });
+      }
+    }
+
+    async function cmdAdjustTime(deltaSec) {
+      var st = getSelectedState();
+      if (!st) return;
+      await MRTimer.updateRoomFields(CURRENT_STORE.storeId, SELECTED_ROOM_ID, {
+        bonusSeconds: (Number(st.bonusSeconds) || 0) + deltaSec
+      });
+    }
+
+    async function cmdTriggerWin() {
+      var st = getSelectedState();
+      if (!st) return;
+      await MRTimer.updateRoomFields(CURRENT_STORE.storeId, SELECTED_ROOM_ID, {
+        status: 'ESCAPED',
+        endedAtMs: Date.now(),
+        winMethod: 'GM_MANUAL'
+      });
+    }
+
+    async function cmdEndGameFail() {
+      var st = getSelectedState();
+      if (!st) return;
+      if (!confirm('End game and trigger the Mission Failed video on the room tablet?')) return;
+      await MRTimer.updateRoomFields(CURRENT_STORE.storeId, SELECTED_ROOM_ID, {
+        status: 'FAILED',
+        endedAtMs: Date.now(),
+        winMethod: 'GM_END'
+      });
+    }
+
+    async function cmdResetRoom() {
+      var room = getSelectedRoomMeta();
+      if (!room) return;
+      if (!confirm('Reset ' + room.roomName + '? This clears the room timer, chat, clue inventory, and player notepad.')) return;
+      var fresh = MRTimer.createFreshRoomState(room);
+      await MRTimer.saveRoomState(CURRENT_STORE.storeId, room.roomId, fresh);
+    }
+
+    async function cmdPushHint() {
+      var room = getSelectedRoomMeta();
+      var st = getSelectedState();
+      var code = document.getElementById('pushHintSelect').value;
+      if (!room || !st || !code) return;
+      var match = (MASTER_CONFIG.hints || []).find(function (h) { return h.roomId === room.roomId && h.code === code; });
+      if (!match) return;
+
+      var existing = (st.unlockedHints || []).slice();
+      if (!existing.some(function (x) { return x.code === match.code; })) {
+        existing.push({
+          code: match.code,
+          title: match.title,
+          clueType: match.clueType,
+          mediaUrl: match.mediaUrl,
+          textContent: match.textContent,
+          nextHintCode: match.nextHintCode || '',
+          countAsHint: match.countAsHint !== false,
+          unlockedAtMs: Date.now(),
+          source: 'MASTER'
+        });
+        await MRTimer.updateRoomFields(CURRENT_STORE.storeId, room.roomId, { unlockedHints: existing });
+      }
+    }
+
+    /* =========================================================================
+     * CHAT & PHONE INTERCEPT
+     * ========================================================================= */
+    function switchCommTab(tab) {
+      COMM_TAB = tab;
+      document.getElementById('commTabChat').classList.toggle('active', tab === 'CHAT');
+      document.getElementById('commTabPhone').classList.toggle('active', tab === 'PHONE');
+      document.getElementById('commChatView').style.display = tab === 'CHAT' ? 'flex' : 'none';
+      document.getElementById('commPhoneView').style.display = tab === 'PHONE' ? 'flex' : 'none';
+    }
+
+    function renderMasterQuickChats() {
+      var box = document.getElementById('masterQuickChats');
+      var list = (MASTER_CONFIG.quickChats || []).filter(function (c) { return c.role === 'MASTER'; });
+      box.innerHTML = list.map(function (c, idx) {
+        return '<button class="quick-chip" onclick="sendMasterQuickChat(' + idx + ')">' + MRTimer.escapeHtml(c.label) + '</button>';
+      }).join('');
+    }
+
+    function renderMasterChat() {
+      var st = getSelectedState();
+      var el = document.getElementById('masterChatList');
+      var msgs = (st && st.chatMessages) || [];
+      if (!msgs.length) {
+        el.innerHTML = '<p style="color:var(--muted);margin:auto;font-size:0.86rem;">No chat messages in this session yet.</p>';
+        return;
+      }
+      el.innerHTML = msgs.map(function (m) {
+        var cls = m.sender === 'MASTER' ? 'master' : 'player';
+        var who = m.sender === 'MASTER' ? 'Game Master' : 'Players';
+        var t = new Date(m.tsMs || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        return '<div class="chat-bubble ' + cls + '"><div>' + MRTimer.escapeHtml(m.text) + '</div><div class="chat-meta">' + who + ' • ' + t + '</div></div>';
+      }).join('');
+      el.scrollTop = el.scrollHeight;
+    }
+
+    function sendMasterQuickChat(idx) {
+      var list = (MASTER_CONFIG.quickChats || []).filter(function (c) { return c.role === 'MASTER'; });
+      if (list[idx]) sendMasterChat(list[idx].text);
+    }
+
+    function sendMasterCustomChat() {
+      var inp = document.getElementById('masterChatInput');
+      var txt = inp.value.trim();
+      if (!txt) return;
+      inp.value = '';
+      sendMasterChat(txt);
+    }
+
+    async function sendMasterChat(text) {
+      var st = getSelectedState();
+      if (!st) return;
+      var now = Date.now();
+      var msgs = (st.chatMessages || []).slice();
+      msgs.push({ id: 'm_' + now, sender: 'MASTER', text: text, tsMs: now });
+
+      // Calculate GM response time if answering a player ping
+      var respTimes = (st.gmResponseTimesSec || []).slice();
+      if (st.lastPlayerPingMs) {
+        var sec = Math.max(1, Math.round((now - st.lastPlayerPingMs) / 1000));
+        respTimes.push(sec);
+      }
+
+      await MRTimer.updateRoomFields(CURRENT_STORE.storeId, SELECTED_ROOM_ID, {
+        chatMessages: msgs,
+        unreadForMaster: 0,
+        unreadForPlayer: (Number(st.unreadForPlayer) || 0) + 1,
+        lastPlayerPingMs: null,
+        gmResponseTimesSec: respTimes
+      });
+    }
+
+    function renderPhoneIntercept() {
+      var st = getSelectedState();
+      var threads = (st && st.phoneThreads) || {};
+      var keys = Object.keys(threads);
+      var sel = document.getElementById('phoneThreadSelect');
+      var prev = sel.value;
+
+      if (!keys.length) {
+        sel.innerHTML = '<option value="">No player texts yet</option>';
+        document.getElementById('masterPhoneList').innerHTML = '<p style="color:var(--muted);margin:auto;font-size:0.86rem;">When players text an in-game number in the Phone Mini-App, their messages appear here live.</p>';
+        return;
+      }
+
+      sel.innerHTML = keys.map(function (k) {
+        var th = threads[k];
+        return '<option value="' + k + '"' + (k === prev ? ' selected' : '') + '>' + MRTimer.escapeHtml(th.contactName || k) + ' (' + MRTimer.escapeHtml(th.displayNumber || k) + ')</option>';
+      }).join('');
+
+      var activeNum = sel.value || keys[0];
+      var msgs = (threads[activeNum] && threads[activeNum].messages) || [];
+      var listEl = document.getElementById('masterPhoneList');
+      listEl.innerHTML = msgs.map(function (m) {
+        var cls = m.sender === 'PLAYER' ? 'player' : 'master';
+        var who = m.sender === 'PLAYER' ? 'Players' : (m.sender === 'GM' ? 'Contact (Live GM)' : 'Contact (Auto)');
+        return '<div class="chat-bubble ' + cls + '"><div>' + MRTimer.escapeHtml(m.text) + '</div><div class="chat-meta">' + who + '</div></div>';
+      }).join('');
+      listEl.scrollTop = listEl.scrollHeight;
+    }
+
+    async function sendMasterPhoneReply() {
+      var st = getSelectedState();
+      var num = document.getElementById('phoneThreadSelect').value;
+      var inp = document.getElementById('masterPhoneReplyInput');
+      var txt = inp.value.trim();
+      if (!st || !num || !txt) return;
+      inp.value = '';
+      var threads = JSON.parse(JSON.stringify(st.phoneThreads || {}));
+      if (!threads[num]) return;
+      threads[num].messages.push({ sender: 'GM', text: txt, tsMs: Date.now() });
+      await MRTimer.updateRoomFields(CURRENT_STORE.storeId, SELECTED_ROOM_ID, { phoneThreads: threads });
+    }
+
+    /* =========================================================================
+     * STORE SWITCHER & UTILITY
+     * ========================================================================= */
+    function openStoreModal() {
+      document.getElementById('storeAdminPin').value = '';
+      var sel = document.getElementById('storeSelect');
+      sel.innerHTML = (MASTER_CONFIG.stores || []).map(function (s) {
+        return '<option value="' + MRTimer.escapeHtml(s.storeId) + '"' + (CURRENT_STORE && s.storeId === CURRENT_STORE.storeId ? ' selected' : '') + '>' + MRTimer.escapeHtml(s.storeName) + '</option>';
+      }).join('');
+      document.getElementById('storeModal').classList.add('open');
+    }
+    function closeStoreModal() { document.getElementById('storeModal').classList.remove('open'); }
+    function saveMasterStore() {
+      var pin = document.getElementById('storeAdminPin').value.trim();
+      var expected = (MASTER_CONFIG.settings && MASTER_CONFIG.settings.adminPin) || '2026';
+      if (pin !== String(expected)) {
+        alert('Incorrect Admin PIN.');
+        return;
+      }
+      var id = document.getElementById('storeSelect').value;
+      localStorage.setItem('mr_master_store_id', id);
+      CURRENT_STORE = MASTER_CONFIG.stores.find(function (s) { return s.storeId === id; });
+      closeStoreModal();
+      loadStoreRooms();
+    }
+
+    async function refreshSheetConfig() {
+      MASTER_CONFIG = await MRTimer.loadMasterConfig(true);
+      CURRENT_STORE = MASTER_CONFIG.stores.find(function (s) { return CURRENT_STORE && s.storeId === CURRENT_STORE.storeId; }) || MASTER_CONFIG.stores[0];
+      renderMasterQuickChats();
+      loadStoreRooms();
+    }
+
+    function toggleSound() {
+      SOUND_ON = !SOUND_ON;
+      MRTimer.setSoundEnabled(SOUND_ON);
+      document.getElementById('soundBtn').textContent = SOUND_ON ? '🔔 Alerts On' : '🔕 Alerts Off';
+    }
+
+    bootMaster();
+  </script>
+</body>
+</html>

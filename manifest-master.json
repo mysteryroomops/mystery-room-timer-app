@@ -3,7 +3,7 @@
   "short_name": "Timer Manager",
   "start_url": "./master.html",
   "display": "standalone",
-  "orientation": "landscape",
+  "orientation": "any",
   "background_color": "#0f0f11",
   "theme_color": "#c81e25",
   "icons": [

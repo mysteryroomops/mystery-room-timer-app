@@ -169,8 +169,6 @@
           global.firebase.initializeApp(cfg);
         }
         _db = global.firebase.firestore();
-        // Enable offline persistence silently if supported
-        _db.enablePersistence({ synchronizeTabs: true }).catch(function () {});
         return { db: _db, isLocal: false };
       } catch (e) {
         console.warn('[MRTimer] Firebase init failed, using local demo sync:', e);

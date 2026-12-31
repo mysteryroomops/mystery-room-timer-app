@@ -93,14 +93,25 @@
     /* Center Two-Column Stage */
     .stage {
       flex: 1; min-height: 0;
-      display: grid; grid-template-columns: 1.15fr 0.85fr;
-      gap: 24px; align-items: center;
+      display: grid; grid-template-columns: 1.05fr 0.95fr;
+      gap: 20px; align-items: center;
+    }
+
+    /* Portrait Orientation Guard (Player App is Landscape-Only) */
+    #portraitGuard {
+      position: fixed; inset: 0; z-index: 200;
+      background: #0f0f11; color: #fff;
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 32px; gap: 14px;
+    }
+    @media (orientation: portrait) {
+      #portraitGuard { display: flex; }
     }
 
     /* Left: Hero Timer */
     .timer-col {
       display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
-      gap: 14px; padding-left: 8px;
+      gap: 12px; padding-left: 6px; min-width: 0;
     }
     .status-badge {
       display: inline-flex; align-items: center; gap: 8px;
@@ -115,7 +126,7 @@
 
     .clock-display {
       font-family: 'Bricolage Grotesque', sans-serif;
-      font-size: clamp(5.2rem, 11.5vw, 10rem);
+      font-size: clamp(4.6rem, 11vw, 9.5rem);
       font-weight: 800; line-height: 0.95;
       font-variant-numeric: tabular-nums;
       letter-spacing: -0.03em;
@@ -148,31 +159,31 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-top: 3px solid var(--crimson);
-      border-radius: 20px;
-      padding: 20px;
+      border-radius: 18px;
+      padding: clamp(12px, 2vh, 18px) clamp(14px, 2vw, 20px);
       backdrop-filter: blur(14px);
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
-      display: flex; flex-direction: column; gap: 12px;
-      max-height: 100%;
+      display: flex; flex-direction: column; gap: clamp(6px, 1.2vh, 10px);
+      max-height: 100%; min-width: 0; overflow-y: auto;
     }
     .console-label {
-      font-size: 0.82rem; font-weight: 600; text-transform: uppercase;
-      letter-spacing: 0.08em; color: var(--muted);
-      display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.78rem; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.06em; color: var(--muted);
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
     }
     .code-box {
-      width: 100%; min-height: 58px;
+      width: 100%; min-height: clamp(44px, 7vh, 56px);
       background: rgba(10, 10, 13, 0.88);
       border: 2px solid rgba(255, 255, 255, 0.16);
       border-radius: 12px;
       display: flex; align-items: center; justify-content: center;
       font-family: 'Bricolage Grotesque', sans-serif;
-      font-size: 2rem; font-weight: 700; letter-spacing: 0.22em;
-      color: #fff; padding: 6px 14px; overflow: hidden;
+      font-size: clamp(1.35rem, 2.5vw, 1.9rem); font-weight: 700; letter-spacing: 0.18em;
+      color: #fff; padding: 4px 12px; overflow: hidden;
     }
-    .code-box.placeholder { color: #525260; font-size: 1.05rem; letter-spacing: 0.04em; font-family: 'Sora', sans-serif; font-weight: 500; }
+    .code-box.placeholder { color: #525260; font-size: 0.98rem; letter-spacing: 0.04em; font-family: 'Sora', sans-serif; font-weight: 500; }
     .code-feedback {
-      min-height: 20px; font-size: 0.85rem; font-weight: 600; text-align: center;
+      min-height: 18px; font-size: 0.82rem; font-weight: 600; text-align: center;
       color: var(--muted);
     }
     .code-feedback.err { color: #ff6b72; }
@@ -180,32 +191,32 @@
 
     /* Numeric Keypad */
     .num-grid {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(6px, 1.1vh, 10px);
     }
     .key-btn {
-      height: 56px; border-radius: 12px;
+      height: clamp(40px, 6.8vh, 54px); border-radius: 11px;
       background: rgba(255, 255, 255, 0.08);
       border: 1px solid rgba(255, 255, 255, 0.12);
       color: #fff; font-family: 'Bricolage Grotesque', sans-serif;
-      font-size: 1.5rem; font-weight: 700; cursor: pointer;
+      font-size: clamp(1.2rem, 2.2vh, 1.45rem); font-weight: 700; cursor: pointer;
       display: flex; align-items: center; justify-content: center;
       transition: background 0.1s ease, transform 0.08s ease;
     }
     .key-btn:active { background: rgba(255, 255, 255, 0.2); transform: scale(0.96); }
-    .key-btn.secondary { font-family: 'Sora', sans-serif; font-size: 0.92rem; font-weight: 600; color: #d4d4e0; }
+    .key-btn.secondary { font-family: 'Sora', sans-serif; font-size: 0.88rem; font-weight: 600; color: #d4d4e0; }
     .key-btn.submit {
       background: var(--crimson); border-color: var(--crimson);
-      font-family: 'Sora', sans-serif; font-size: 1rem; font-weight: 700;
+      font-family: 'Sora', sans-serif; font-size: 0.96rem; font-weight: 700;
     }
     .key-btn.submit:active { background: var(--crimson-hover); }
 
     /* Compact Alphanumeric Console Trigger */
-    .alpha-grid { display: flex; flex-direction: column; gap: 7px; }
+    .alpha-grid { display: flex; flex-direction: column; gap: clamp(4px, 0.8vh, 7px); }
     .alpha-row { display: flex; gap: 5px; justify-content: center; }
     .alpha-key {
-      flex: 1; height: 42px; min-width: 26px; border-radius: 8px;
+      flex: 1; height: clamp(32px, 5.2vh, 42px); min-width: 24px; border-radius: 8px;
       background: rgba(255, 255, 255, 0.09); border: 1px solid rgba(255, 255, 255, 0.12);
-      color: #fff; font-weight: 600; font-size: 0.95rem; cursor: pointer;
+      color: #fff; font-weight: 600; font-size: 0.9rem; cursor: pointer;
     }
     .alpha-key:active { background: rgba(255, 255, 255, 0.24); }
     .alpha-key.wide { flex: 1.6; font-size: 0.82rem; }
@@ -439,6 +450,14 @@
 <body>
   <div id="bgLayer"></div>
   <div id="bgVignette"></div>
+
+  <!-- Portrait Guard (Player App is Landscape-Only) -->
+  <div id="portraitGuard">
+    <div class="brand-pill" style="font-size:0.95rem;padding:8px 16px;">MYSTERY ROOM</div>
+    <div style="font-size:3rem;">📱↻</div>
+    <h2 style="font-family:'Bricolage Grotesque',sans-serif;font-size:1.8rem;">Rotate Tablet to Landscape</h2>
+    <p style="color:var(--muted);max-width:340px;line-height:1.5;">The Player Timer App is designed exclusively for horizontal (landscape) mode.</p>
+  </div>
 
   <!-- Initial Tap-to-Activate Overlay (Unlocks Audio & Wake Lock) -->
   <div id="activateOverlay" onclick="activateTablet()">
@@ -758,7 +777,13 @@
       MRTimer.enableWakeLock();
       document.getElementById('activateOverlay').style.display = 'none';
       if (document.documentElement.requestFullscreen) {
-        document.documentElement.requestFullscreen().catch(function () {});
+        document.documentElement.requestFullscreen().then(function () {
+          if (screen.orientation && screen.orientation.lock) {
+            screen.orientation.lock('landscape').catch(function () {});
+          }
+        }).catch(function () {});
+      } else if (screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock('landscape').catch(function () {});
       }
       cacheCurrentRoomVideos(true);
     }
@@ -1078,11 +1103,13 @@
         CODE_INPUT = '';
         updateCodeBox();
         setCodeFeedback('WIN CODE ACCEPTED!', 'ok');
-        await MRTimer.updateRoomFields(CURRENT_STORE.storeId, CURRENT_ROOM.roomId, {
+        var winPatch = {
           status: 'ESCAPED',
           endedAtMs: Date.now(),
           winMethod: 'WIN_CODE'
-        });
+        };
+        handleRoomStateUpdate(Object.assign({}, ROOM_STATE, winPatch));
+        await MRTimer.updateRoomFields(CURRENT_STORE.storeId, CURRENT_ROOM.roomId, winPatch);
         return;
       }
 
@@ -1117,6 +1144,7 @@
       };
       if (!already) {
         existing.push(entry);
+        handleRoomStateUpdate(Object.assign({}, ROOM_STATE, { unlockedHints: existing }));
         await MRTimer.updateRoomFields(CURRENT_STORE.storeId, CURRENT_ROOM.roomId, { unlockedHints: existing });
       }
       openClueViewer(entry);
@@ -1603,6 +1631,7 @@
       CURRENT_STORE = MASTER_CONFIG.stores.find(function (s) { return CURRENT_STORE && s.storeId === CURRENT_STORE.storeId; }) || MASTER_CONFIG.stores[0];
       CURRENT_ROOM = MASTER_CONFIG.rooms.find(function (r) { return CURRENT_ROOM && r.roomId === CURRENT_ROOM.roomId; }) || MASTER_CONFIG.rooms[0];
       applyRoomThemeAndTools();
+      subscribeActiveRoom();
       populateAdminSelectors();
       msg.textContent = 'Config refreshed! (' + MASTER_CONFIG.rooms.length + ' rooms loaded)';
     }

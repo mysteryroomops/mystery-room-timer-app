@@ -195,9 +195,12 @@
       padding: 8px 20px; font-size: 0.84rem; display: flex; justify-content: space-between; align-items: center;
     }
 
-    @media (max-width: 900px) {
-      .workspace { grid-template-columns: 1fr; overflow-y: auto; }
-      .rooms-pane { border-right: none; border-bottom: 1px solid var(--border); }
+    @media (max-width: 900px), (orientation: portrait) {
+      html, body { overflow-y: auto; height: auto; min-height: 100%; }
+      .shell { height: auto; min-height: 100vh; }
+      .workspace { grid-template-columns: 1fr; overflow: visible; }
+      .rooms-pane { border-right: none; border-bottom: 1px solid var(--border); max-height: 260px; }
+      .detail-pane { overflow: visible; }
     }
   </style>
 </head>

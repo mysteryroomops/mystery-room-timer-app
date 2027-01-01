@@ -1254,7 +1254,13 @@
     var targetLang = (langSel && langSel.value) || (global.CURRENT_LANG && global.CURRENT_LANG !== 'en' ? global.CURRENT_LANG : 'es');
 
     if (!vid || vid.readyState < 2 || !vid.videoWidth) {
-      if (status) status.textContent = 'Camera is still warming up — hold steady and tap Snap & Translate again.';
+      if (resBox) {
+        resBox.style.display = 'block';
+        resBox.innerHTML = '<div style="color:#fde047;font-weight:700;">⏳ Camera is not ready yet.</div>' +
+          '<div style="color:var(--muted);font-size:0.84rem;margin-top:4px;">Make sure camera permission is allowed in your browser and the live video preview is visible, then tap 📸 Snap & Translate again.</div>';
+        resBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      if (status) status.textContent = 'Camera is still warming up or permission not granted — check the live preview and try again.';
       return;
     }
 
@@ -1262,7 +1268,8 @@
     if (status) status.textContent = 'Reading text from photo... (Tip: turn on 🔦 Light if the room is dim)';
     if (resBox) {
       resBox.style.display = 'block';
-      resBox.innerHTML = '<div style="color:var(--muted);font-size:0.9rem;">⏳ Scanning printed text... this takes 3–5 seconds on first use.</div>';
+      resBox.innerHTML = '<div style="color:#fde047;font-size:0.92rem;font-weight:700;">⏳ Scanning printed text... this takes 3–5 seconds on first use.</div>';
+      resBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
     try {

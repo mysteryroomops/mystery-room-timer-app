@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'mr-timer-shell-v17';
+const SHELL_CACHE = 'mr-timer-shell-v18';
 const SHELL_ASSETS = [
   './',
   './index.html',

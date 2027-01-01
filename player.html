@@ -13,9 +13,9 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="./config.js"></script>
-  <script src="./shared.js?v=21"></script>
+  <script src="./shared.js?v=22"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
-  <script src="./tools.js?v=21"></script>
+  <script src="./tools.js?v=22"></script>
   <style>
     :root {
       --bg: #0f0f11;
@@ -534,8 +534,8 @@
     }
     body[data-color-mode="by-safe"] .clue-tag.media { background: rgba(204, 121, 167, 0.28); color: #f5d0fe; }
     body[data-color-mode="by-safe"] .clue-tag.discovery { background: rgba(0, 158, 115, 0.28); color: #5eead4; }
-    body[data-text-size="large"] { font-size: 116%; }
-    body[data-text-size="xlarge"] { font-size: 130%; }
+    html[data-text-size="large"] { font-size: 18.5px; }
+    html[data-text-size="xlarge"] { font-size: 21px; }
     body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after {
       animation: none !important; transition: none !important;
     }
@@ -2950,8 +2950,8 @@
 
     function setTextSize(sz) {
       A11Y_TEXT_SIZE = sz || 'normal';
-      if (A11Y_TEXT_SIZE === 'normal') document.body.removeAttribute('data-text-size');
-      else document.body.setAttribute('data-text-size', A11Y_TEXT_SIZE);
+      if (A11Y_TEXT_SIZE === 'normal') document.documentElement.removeAttribute('data-text-size');
+      else document.documentElement.setAttribute('data-text-size', A11Y_TEXT_SIZE);
       document.querySelectorAll('#accessibilityModal [data-ts]').forEach(function (b) {
         b.classList.toggle('active', b.getAttribute('data-ts') === A11Y_TEXT_SIZE);
       });

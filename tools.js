@@ -1318,9 +1318,12 @@
 
       if (resBox) {
         resBox.innerHTML =
-          '<div style="font-size:0.76rem;text-transform:uppercase;letter-spacing:0.08em;color:#6ee7b7;font-weight:800;margin-bottom:6px;">🌐 Translated — ' + global.MRTimer.escapeHtml(langLabel) + '</div>' +
-          '<div dir="' + (isRtl ? 'rtl' : 'ltr') + '" style="font-size:1.12rem;line-height:1.6;color:#ffffff;white-space:pre-line;font-weight:600;">' + global.MRTimer.escapeHtml(translated) + '</div>' +
-          '<div style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.12);font-size:0.78rem;color:var(--muted);white-space:pre-line;"><strong>Detected English:</strong> ' + global.MRTimer.escapeHtml(rawText) + '</div>';
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">' +
+            '<div style="font-size:0.76rem;text-transform:uppercase;letter-spacing:0.08em;color:#6ee7b7;font-weight:800;">🌐 ' + global.MRTimer.escapeHtml(langLabel) + '</div>' +
+            '<button type="button" onclick="document.getElementById(\'camTranslateResult\').style.display=\'none\'" style="background:rgba(255,255,255,0.14);border:none;color:#fff;border-radius:8px;padding:3px 9px;font-weight:700;cursor:pointer;font-size:0.8rem;">✕</button>' +
+          '</div>' +
+          '<div dir="' + (isRtl ? 'rtl' : 'ltr') + '" style="font-size:1.1rem;line-height:1.55;color:#ffffff;white-space:pre-line;font-weight:600;">' + global.MRTimer.escapeHtml(translated) + '</div>' +
+          '<div style="margin-top:8px;padding-top:7px;border-top:1px solid rgba(255,255,255,0.14);font-size:0.76rem;color:rgba(255,255,255,0.72);white-space:pre-line;"><strong>English:</strong> ' + global.MRTimer.escapeHtml(rawText) + '</div>';
       }
       if (status) status.textContent = 'Translation ready! Point at another clue and tap Snap & Translate anytime.';
     } catch (e) {

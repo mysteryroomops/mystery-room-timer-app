@@ -13,9 +13,9 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="./config.js"></script>
-  <script src="./shared.js?v=18"></script>
+  <script src="./shared.js?v=19"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
-  <script src="./tools.js?v=18"></script>
+  <script src="./tools.js?v=19"></script>
   <style>
     :root {
       --bg: #0f0f11;
@@ -986,35 +986,55 @@
         </filter>
       </defs>
     </svg>
-    <div class="modal">
-      <div class="modal-head">
-        <div class="modal-title">
-          <span>📷 Forensic Decoder Camera</span>
+    <div style="position:fixed;inset:0;width:100vw;height:100vh;background:#000;overflow:hidden;">
+      <!-- Full-Screen Live Camera Feed -->
+      <video id="cameraPreview" autoplay muted playsinline style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;"></video>
+
+      <!-- Top Floating HUD -->
+      <div style="position:absolute;top:0;left:0;right:0;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(to bottom,rgba(0,0,0,0.72),transparent);pointer-events:none;z-index:10;">
+        <div style="display:flex;align-items:center;gap:10px;background:rgba(15,15,20,0.72);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,0.16);border-radius:999px;padding:7px 14px;pointer-events:auto;">
+          <span style="font-weight:700;font-size:0.92rem;color:#fff;">📷 Camera</span>
           <span class="mini-clock js-mini-clock">60:00</span>
         </div>
-        <button class="close-btn" onclick="closeCameraModal()">Close Camera</button>
+        <div style="display:flex;align-items:center;gap:8px;pointer-events:auto;">
+          <button id="camTorchBtn" type="button" style="display:none;padding:9px 14px;border-radius:999px;border:1px solid rgba(255,255,255,0.22);background:rgba(15,15,20,0.76);backdrop-filter:blur(10px);color:#fff;font-weight:700;cursor:pointer;" onclick="toggleCameraTorch()">🔦 Light</button>
+          <button type="button" style="padding:9px 16px;border-radius:999px;border:1px solid rgba(255,255,255,0.22);background:rgba(15,15,20,0.76);backdrop-filter:blur(10px);color:#fff;font-weight:700;cursor:pointer;" onclick="closeCameraModal()">✕ Close</button>
+        </div>
       </div>
-      <div class="modal-body" style="align-items:center;justify-content:flex-start;gap:10px;overflow-y:auto;">
-        <div class="tab-bar" style="flex-wrap:wrap;justify-content:center;flex-shrink:0;">
-          <button class="tab-pill active" id="lensBtnNormal" onclick="setCameraLens('NORMAL')">Normal</button>
-          <button class="tab-pill" id="lensBtnRedTint" onclick="setCameraLens('RED_TINT')">🔴 Red Lens</button>
-          <button class="tab-pill" id="lensBtnRedBW" onclick="setCameraLens('RED_BW')">◐ Red High-Contrast</button>
-          <button class="tab-pill" id="lensBtnGreen" onclick="setCameraLens('GREEN_BW')">🟢 Green Lens</button>
-          <button class="tab-pill" id="lensBtnBlue" onclick="setCameraLens('BLUE_BW')">🔵 Blue Lens</button>
-          <button class="tab-pill" id="lensBtnQr" onclick="setCameraLens('QR')">📱 QR Scan</button>
-          <button class="tab-pill" id="lensBtnTranslate" onclick="setCameraLens('TRANSLATE')">🌐 Translate Text</button>
-          <button class="tab-pill" id="camTorchBtn" style="display:none;" onclick="toggleCameraTorch()">🔦 Light</button>
-        </div>
-        <video id="cameraPreview" autoplay muted playsinline style="width:100%;flex:1;min-height:190px;max-height:360px;border-radius:14px;background:#000;object-fit:cover;"></video>
-        <div id="camTranslateBar" style="display:none;width:100%;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;flex-shrink:0;">
-          <select id="camTranslateLang" class="form-select" style="width:auto;min-width:165px;padding:10px 14px;">
-            <option value="es">🇪🇸 Español (Spanish)</option>
-            <option value="he">🇮🇱 עברית (Hebrew)</option>
+
+      <!-- Floating Translation Result Overlay (Bottom-Left / Center above shutter) -->
+      <div id="camTranslateResult" style="display:none;position:absolute;left:18px;right:18px;bottom:84px;max-width:640px;margin:0 auto;max-height:46vh;overflow-y:auto;background:rgba(12,18,16,0.9);backdrop-filter:blur(12px);border:1px solid rgba(16,185,129,0.55);border-radius:16px;padding:14px 16px;z-index:20;box-shadow:0 12px 32px rgba(0,0,0,0.65);"></div>
+
+      <!-- Bottom Floating HUD -->
+      <div style="position:absolute;bottom:0;left:0;right:0;padding:14px 18px;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;background:linear-gradient(to top,rgba(0,0,0,0.78),transparent);pointer-events:none;z-index:15;">
+        <!-- Bottom-Left: Subtle Status Pill -->
+        <div id="cameraStatus" style="max-width:34%;font-size:0.8rem;line-height:1.35;color:rgba(255,255,255,0.88);background:rgba(15,15,20,0.68);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.14);border-radius:12px;padding:8px 12px;pointer-events:auto;">Point camera at clue.</div>
+
+        <!-- Bottom-Center: Snap & Translate Shutter Controls (Only visible in TRANSLATE mode) -->
+        <div id="camTranslateBar" style="display:none;gap:8px;align-items:center;justify-content:center;pointer-events:auto;">
+          <select id="camTranslateLang" class="form-select" style="width:auto;min-width:130px;padding:10px 12px;border-radius:999px;background:rgba(15,15,20,0.85);border:1px solid rgba(255,255,255,0.25);font-weight:700;">
+            <option value="es">🇪🇸 Español</option>
+            <option value="he">🇮🇱 עברית</option>
           </select>
-          <button id="camSnapTranslateBtn" type="button" class="btn-sm crimson" style="padding:11px 22px;font-size:1rem;" onclick="triggerSnapTranslate()">📸 Snap & Translate</button>
+          <button id="camSnapTranslateBtn" type="button" style="padding:11px 20px;border-radius:999px;border:2px solid rgba(255,255,255,0.3);background:#c81e25;color:#fff;font-weight:800;font-size:0.96rem;cursor:pointer;box-shadow:0 6px 20px rgba(200,30,37,0.55);" onclick="triggerSnapTranslate()">📸 Snap & Translate</button>
         </div>
-        <div id="camTranslateResult" style="display:none;width:100%;min-height:56px;max-height:190px;overflow-y:auto;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.38);border-radius:12px;padding:12px 14px;flex-shrink:0;"></div>
-        <p id="cameraStatus" style="color:var(--muted);font-size:0.85rem;flex-shrink:0;">Point camera at a hidden color-code puzzle and select a Decoder Lens, QR Scan, or Translate Text above.</p>
+
+        <!-- Bottom-Right: Compact Floating Mode Selector Dropdown -->
+        <div style="position:relative;pointer-events:auto;">
+          <div id="camModeMenu" style="display:none;position:absolute;right:0;bottom:52px;min-width:205px;background:rgba(16,16,22,0.95);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,0.2);border-radius:14px;padding:6px;flex-direction:column;gap:4px;box-shadow:0 12px 32px rgba(0,0,0,0.75);z-index:25;">
+            <button type="button" class="tab-pill active" id="lensBtnNormal" style="width:100%;text-align:left;border-radius:10px;" onclick="selectCameraMode('NORMAL')">📷 Normal</button>
+            <button type="button" class="tab-pill" id="lensBtnRedTint" style="width:100%;text-align:left;border-radius:10px;" onclick="selectCameraMode('RED_TINT')">🔴 Red Lens</button>
+            <button type="button" class="tab-pill" id="lensBtnRedBW" style="width:100%;text-align:left;border-radius:10px;" onclick="selectCameraMode('RED_BW')">◐ Red High-Contrast</button>
+            <button type="button" class="tab-pill" id="lensBtnGreen" style="width:100%;text-align:left;border-radius:10px;" onclick="selectCameraMode('GREEN_BW')">🟢 Green Lens</button>
+            <button type="button" class="tab-pill" id="lensBtnBlue" style="width:100%;text-align:left;border-radius:10px;" onclick="selectCameraMode('BLUE_BW')">🔵 Blue Lens</button>
+            <button type="button" class="tab-pill" id="lensBtnQr" style="width:100%;text-align:left;border-radius:10px;" onclick="selectCameraMode('QR')">📱 QR Scan</button>
+            <button type="button" class="tab-pill" id="lensBtnTranslate" style="width:100%;text-align:left;border-radius:10px;" onclick="selectCameraMode('TRANSLATE')">🌐 Translate Text</button>
+          </div>
+          <button id="camModeDropdownBtn" type="button" onclick="toggleCameraModeMenu()" style="padding:10px 16px;border-radius:999px;border:1px solid rgba(255,255,255,0.26);background:rgba(15,15,20,0.82);backdrop-filter:blur(12px);color:#fff;font-weight:800;font-size:0.9rem;cursor:pointer;display:flex;align-items:center;gap:8px;white-space:nowrap;">
+            <span id="camModeCurrentLabel">📷 Normal</span>
+            <span style="font-size:0.72rem;opacity:0.8;">▲</span>
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -2267,6 +2287,28 @@
     var CAM_STREAM = null;
     var CAM_TORCH_ON = false;
 
+    var CAM_MODE_LABELS = {
+      NORMAL: '📷 Normal',
+      RED_TINT: '🔴 Red Lens',
+      RED_BW: '◐ Red Contrast',
+      GREEN_BW: '🟢 Green Lens',
+      BLUE_BW: '🔵 Blue Lens',
+      QR: '📱 QR Scan',
+      TRANSLATE: '🌐 Translate'
+    };
+
+    function toggleCameraModeMenu() {
+      var m = document.getElementById('camModeMenu');
+      if (!m) return;
+      m.style.display = m.style.display === 'flex' ? 'none' : 'flex';
+    }
+
+    function selectCameraMode(mode) {
+      var m = document.getElementById('camModeMenu');
+      if (m) m.style.display = 'none';
+      setCameraLens(mode);
+    }
+
     function setCameraLens(mode) {
       if (window.MRTools) MRTools.stopQrScan();
       var vid = document.getElementById('cameraPreview');
@@ -2281,6 +2323,9 @@
       };
       vid.style.filter = map[mode] || 'none';
       vid.style.webkitFilter = map[mode] || 'none';
+
+      var lbl = document.getElementById('camModeCurrentLabel');
+      if (lbl) lbl.textContent = CAM_MODE_LABELS[mode] || '📷 Normal';
 
       var ids = {
         NORMAL: 'lensBtnNormal',
@@ -2301,15 +2346,17 @@
       if (trBar) trBar.style.display = mode === 'TRANSLATE' ? 'flex' : 'none';
       if (trRes && mode !== 'TRANSLATE') { trRes.style.display = 'none'; trRes.innerHTML = ''; }
 
+      var status = document.getElementById('cameraStatus');
       if (mode === 'TRANSLATE') {
         var sel = document.getElementById('camTranslateLang');
         if (sel && window.CURRENT_LANG && window.CURRENT_LANG !== 'en') {
           sel.value = window.CURRENT_LANG;
         }
-        var status = document.getElementById('cameraStatus');
-        if (status) status.textContent = 'Point camera steadily at printed English text and tap 📸 Snap & Translate (turn on 🔦 Light in dim rooms).';
+        if (status) status.textContent = 'Aim at printed text & tap Snap & Translate.';
       } else if (mode === 'QR' && window.MRTools) {
         MRTools.startQrScan();
+      } else if (status) {
+        status.textContent = 'Use the menu at bottom-right to switch lenses, QR Scan, or Translate.';
       }
     }
 

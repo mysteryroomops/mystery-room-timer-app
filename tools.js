@@ -256,47 +256,120 @@
   }
 
   /* ==========================================================================
-   * 3. CLASSIFIED TERMINAL / CASE DATABASE (Retro Agency Computer)
+   * 3. CLASSIFIED TERMINAL / CASE DATABASE (Branching, Aliases, Custom Welcome/Error)
    * ========================================================================== */
+  var _termSessionState = {};
+
   function openTerminalTool() {
     var room = HOST.getRoom();
     var cfg = HOST.getConfig();
-    var files = (cfg.terminalFiles || []).filter(function (f) { return f.roomId === room.roomId; });
-    if (!files.length) {
-      files = [
-        { accessKey: 'SPIDER', fileTitle: 'CASE FILE #009 — RED NOTICE (DEMO)', contentText: 'SUSPECT ALIAS: SPIDER\nLAST KNOWN VAULT ACCESS: 04:19 AM\nNOTE: Check the painting frame for the secondary cipher key.', mediaUrl: '' }
-      ];
+    var st = HOST.getState();
+    var sessKey = (st.sessionId || 'default') + '__' + (room.roomId || 'room');
+    if (!_termSessionState[sessKey]) {
+      _termSessionState[sessKey] = { unlocked: {}, log: '' };
+    }
+    var termMem = _termSessionState[sessKey];
+
+    var allRoomEntries = (cfg.terminalFiles || []).filter(function (f) { return f.roomId === room.roomId; });
+
+    function getKeys(entry) {
+      if (Array.isArray(entry.accessKeys) && entry.accessKeys.length) return entry.accessKeys;
+      return String(entry.accessKey || '').split(',').map(function (s) { return s.trim().toUpperCase(); }).filter(Boolean);
+    }
+    function getReqs(entry) {
+      if (Array.isArray(entry.requiredSteps) && entry.requiredSteps.length) return entry.requiredSteps;
+      return String(entry.requiredStep || '').split(',').map(function (s) { return s.trim().toUpperCase(); }).filter(Boolean);
+    }
+
+    var welcomeOverride = allRoomEntries.find(function (f) { return getKeys(f).indexOf('_WELCOME') >= 0; });
+    var errorOverride = allRoomEntries.find(function (f) { return getKeys(f).indexOf('_ERROR') >= 0; });
+    var files = allRoomEntries.filter(function (f) {
+      var ks = getKeys(f);
+      return ks.indexOf('_WELCOME') < 0 && ks.indexOf('_ERROR') < 0;
+    });
+
+    var welcomeText = (welcomeOverride && welcomeOverride.contentText) ||
+      (cfg.settings && cfg.settings.terminalWelcomeText) ||
+      '> READY.\n> ENTER COMMAND OR ACCESS KEY TO CONTINUE.';
+    var defaultErrorText = (errorOverride && errorOverride.contentText) ||
+      (cfg.settings && cfg.settings.terminalErrorText) ||
+      '[ACCESS DENIED] COMMAND NOT RECOGNIZED OR LOCKED.';
+
+    if (!termMem.log) {
+      termMem.log = welcomeText;
     }
 
     var html =
-      '<div style="background:#050a06;border:1px solid #1e4620;border-radius:14px;padding:18px;font-family:monospace;color:#4ade80;display:flex;flex-direction:column;gap:14px;flex:1;">' +
-        '<div style="font-size:0.82rem;opacity:0.8;">MYSTERY ROOM SECURE TERMINAL v3.1 — AUTHORIZED ACCESS ONLY</div>' +
-        '<div id="termOutput" style="flex:1;min-height:220px;max-height:360px;overflow-y:auto;white-space:pre-wrap;line-height:1.55;font-size:0.95rem;background:#020503;padding:14px;border-radius:10px;border:1px solid #163318;">> READY.\n> ENTER CASE ID, USERNAME, OR ACCESS KEY TO RETRIEVE CLASSIFIED FILES.</div>' +
+      '<div style="background:#050a06;border:1px solid #1e4620;border-radius:14px;padding:16px;font-family:monospace;color:#4ade80;display:flex;flex-direction:column;gap:12px;flex:1;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;font-size:0.78rem;opacity:0.82;">' +
+          '<span>MYSTERY ROOM SECURE TERMINAL v3.2</span>' +
+          '<button class="btn-sm" style="padding:4px 10px;font-size:0.74rem;font-family:\'Sora\',sans-serif;" onclick="MRTools._clearTerminal()">Clear Screen</button>' +
+        '</div>' +
+        '<div id="termOutput" style="flex:1;min-height:200px;max-height:340px;overflow-y:auto;white-space:pre-wrap;line-height:1.55;font-size:0.94rem;background:#020503;padding:14px;border-radius:10px;border:1px solid #163318;"></div>' +
         '<div id="termMediaSlot"></div>' +
-        '<button class="btn-sm crimson" style="align-self:flex-start;padding:12px 20px;font-family:\'Sora\',sans-serif;" onclick="MRTools._promptTerminal()">⌨️ Enter Access Key / Command</button>' +
+        '<button class="btn-sm crimson" style="align-self:flex-start;padding:12px 20px;font-family:\'Sora\',sans-serif;" onclick="MRTools._promptTerminal()">⌨️ Enter Command / Access Key</button>' +
       '</div>';
 
+    global.MRTools._clearTerminal = function () {
+      termMem.log = welcomeText;
+      var out = document.getElementById('termOutput');
+      var slot = document.getElementById('termMediaSlot');
+      if (out) out.textContent = termMem.log;
+      if (slot) slot.innerHTML = '';
+    };
+
+    global.MRTools._expandTermImage = function (url) {
+      var ov = document.createElement('div');
+      ov.style.cssText = 'position:fixed;inset:0;z-index:160;background:rgba(0,0,0,0.94);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;gap:12px;';
+      ov.innerHTML = '<img src="' + global.MRTimer.escapeHtml(url) + '" style="max-width:96vw;max-height:82vh;object-fit:contain;border-radius:10px;" />' +
+        '<button class="close-btn" style="padding:10px 24px;">Close Full View</button>';
+      ov.onclick = function () { document.body.removeChild(ov); };
+      document.body.appendChild(ov);
+    };
+
     global.MRTools._promptTerminal = function () {
-      HOST.openKb('Enter Case ID or Access Key...', '', function (val) {
+      HOST.openKb('Enter command or access key...', '', function (val) {
         var key = String(val || '').trim().toUpperCase();
         if (!key) return;
         var out = document.getElementById('termOutput');
         var slot = document.getElementById('termMediaSlot');
-        var match = files.find(function (f) { return String(f.accessKey || '').trim().toUpperCase() === key; });
+
+        var match = files.find(function (f) { return getKeys(f).indexOf(key) >= 0; });
         if (!match) {
           if (global.MRTimer) global.MRTimer.playSound('error');
-          out.textContent += '\n\n> QUERY: ' + key + '\n[ACCESS DENIED] NO RECORD FOUND.';
+          termMem.log += '\n\n> ' + key + '\n' + defaultErrorText;
+          out.textContent = termMem.log;
           out.scrollTop = out.scrollHeight;
           return;
         }
+
+        // Check branching prerequisites (Required_Step)
+        var reqs = getReqs(match);
+        var missingReq = reqs.some(function (r) { return !termMem.unlocked[r]; });
+        if (missingReq) {
+          if (global.MRTimer) global.MRTimer.playSound('error');
+          var lockMsg = match.lockedMessage || defaultErrorText;
+          termMem.log += '\n\n> ' + key + '\n' + lockMsg;
+          out.textContent = termMem.log;
+          out.scrollTop = out.scrollHeight;
+          return;
+        }
+
+        // Mark all aliases of this entry as unlocked for downstream branches!
+        getKeys(match).forEach(function (k) { termMem.unlocked[k] = true; });
         if (global.MRTimer) global.MRTimer.playSound('hint');
-        out.textContent += '\n\n> QUERY: ' + key + '\n[RECORD DECRYPTED] ' + match.fileTitle + '\n----------------------------------------\n' + (match.contentText || '');
+
+        var headerLine = match.fileTitle ? ('[' + match.fileTitle + ']\n----------------------------------------\n') : '';
+        termMem.log += '\n\n> ' + key + '\n' + headerLine + (match.contentText || '');
+        out.textContent = termMem.log;
         out.scrollTop = out.scrollHeight;
+
         if (match.mediaUrl) {
           if (/\.mp4($|\?)/i.test(match.mediaUrl)) {
             slot.innerHTML = '<video controls autoplay playsinline style="width:100%;max-height:240px;border-radius:10px;" src="' + global.MRTimer.escapeHtml(match.mediaUrl) + '"></video>';
           } else {
-            slot.innerHTML = '<img style="width:100%;max-height:240px;object-fit:contain;border-radius:10px;" src="' + global.MRTimer.escapeHtml(match.mediaUrl) + '" />';
+            slot.innerHTML = '<img onclick="MRTools._expandTermImage(\'' + global.MRTimer.escapeHtml(match.mediaUrl) + '\')" title="Tap to expand" style="width:100%;max-height:240px;object-fit:contain;border-radius:10px;cursor:zoom-in;border:1px solid #1e4620;" src="' + global.MRTimer.escapeHtml(match.mediaUrl) + '" />' +
+              '<div style="font-size:0.74rem;color:#86efac;text-align:center;margin-top:4px;opacity:0.8;">Tap image to expand full screen</div>';
           }
         } else {
           slot.innerHTML = '';
@@ -304,7 +377,13 @@
       }, 'Execute');
     };
 
-    openToolShell('💻 Classified Terminal', html);
+    openToolShell('💻 Terminal', html, function () {
+      var out = document.getElementById('termOutput');
+      if (out) {
+        out.textContent = termMem.log;
+        out.scrollTop = out.scrollHeight;
+      }
+    });
   }
 
   /* ==========================================================================

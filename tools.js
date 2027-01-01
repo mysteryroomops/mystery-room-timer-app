@@ -22,7 +22,8 @@
     getState: function () { return global.ROOM_STATE || {}; },
     openKb: function (ph, init, cb, lbl, num) { if (global.openInAppKb) global.openInAppKb(ph, init, cb, lbl, num); },
     submitCode: function (code) { if (global.submitCode) global.submitCode(code); },
-    closeCamera: function () { if (global.closeCameraModal) global.closeCameraModal(); }
+    closeCamera: function () { if (global.closeCameraModal) global.closeCameraModal(); },
+    recordDiscovery: function (entry) { if (global.recordToolDiscovery) global.recordToolDiscovery(entry); }
   };
 
   /* ==========================================================================
@@ -202,6 +203,14 @@
           aEl.src = best.audioUrl;
           aEl.play().catch(function () {});
         }
+        HOST.recordDiscovery({
+          id: 'radio_' + Number(best.frequency).toFixed(1),
+          toolName: 'Radio Tuner',
+          title: Number(best.frequency).toFixed(1) + ' MHz — ' + (best.stationName || 'Transmission'),
+          textContent: best.transcript || ('Clear transmission locked on ' + Number(best.frequency).toFixed(1) + ' MHz.'),
+          mediaUrl: best.audioUrl || '',
+          mediaType: best.audioUrl ? 'AUDIO' : ''
+        });
       } else {
         pill.textContent = minDiff <= 0.6 ? 'WEAK SIGNAL...' : 'STATIC';
         pill.style.background = minDiff <= 0.6 ? 'rgba(245,158,11,0.22)' : '#22222b';
@@ -364,6 +373,15 @@
         out.textContent = termMem.log;
         out.scrollTop = out.scrollHeight;
 
+        HOST.recordDiscovery({
+          id: 'term_' + (getKeys(match)[0] || key),
+          toolName: 'Terminal',
+          title: match.fileTitle ? (key + ' — ' + match.fileTitle) : ('Command: ' + key),
+          textContent: match.contentText || '',
+          mediaUrl: match.mediaUrl || '',
+          mediaType: match.mediaUrl ? (/\.mp4($|\?)/i.test(match.mediaUrl) ? 'VIDEO' : 'IMAGE') : ''
+        });
+
         if (match.mediaUrl) {
           if (/\.mp4($|\?)/i.test(match.mediaUrl)) {
             slot.innerHTML = '<video controls autoplay playsinline style="width:100%;max-height:240px;border-radius:10px;" src="' + global.MRTimer.escapeHtml(match.mediaUrl) + '"></video>';
@@ -520,6 +538,14 @@
         if (String(val || '').trim().toUpperCase() === String(cams[idx].unlockCode || '').trim().toUpperCase()) {
           _unlockedCams[room.roomId + '_' + idx] = true;
           if (global.MRTimer) global.MRTimer.playSound('hint');
+          HOST.recordDiscovery({
+            id: 'cctv_' + idx,
+            toolName: 'Security CCTV',
+            title: cams[idx].camLabel || ('Camera ' + (idx + 1)),
+            textContent: cams[idx].caption || 'Security feed unlocked.',
+            mediaUrl: cams[idx].videoUrl || '',
+            mediaType: cams[idx].videoUrl ? 'VIDEO' : ''
+          });
           renderGrid();
         } else {
           if (global.MRTimer) global.MRTimer.playSound('error');
@@ -648,6 +674,14 @@
           if (global.MRTimer) global.MRTimer.playSound('win');
           fb.style.color = '#86efac';
           fb.textContent = '✓ ' + (puzzle.rewardText || 'Target Verified!');
+          HOST.recordDiscovery({
+            id: 'map_' + String(puzzle.mapTitle || 'target').toLowerCase().replace(/[^a-z0-9]+/g, '_'),
+            toolName: 'Blueprint / Map',
+            title: puzzle.mapTitle || 'Coordinates Verified',
+            textContent: puzzle.rewardText || 'Target Verified!',
+            mediaUrl: puzzle.mapImageUrl || '',
+            mediaType: puzzle.mapImageUrl ? 'IMAGE' : ''
+          });
         } else {
           if (global.MRTimer) global.MRTimer.playSound('key');
           fb.style.color = '#ff8e93';
@@ -778,6 +812,14 @@
         }
         rBox.innerHTML = rHtml;
         rBox.style.display = 'flex';
+        HOST.recordDiscovery({
+          id: 'safe_' + String(puzzle.safeTitle || 'safe').toLowerCase().replace(/[^a-z0-9]+/g, '_'),
+          toolName: 'Safe Dial',
+          title: puzzle.safeTitle || 'Security Safe',
+          textContent: puzzle.rewardText || 'SAFE UNLOCKED!',
+          mediaUrl: puzzle.rewardMediaUrl || '',
+          mediaType: puzzle.rewardMediaUrl ? (/\.mp4($|\?)/i.test(puzzle.rewardMediaUrl) ? 'VIDEO' : 'IMAGE') : ''
+        });
       } else {
         if (global.MRTimer) global.MRTimer.playSound('error');
         st.style.color = '#ff6b72';
@@ -793,6 +835,164 @@
       global.addEventListener('deviceorientation', onTilt);
     }, function () {
       global.removeEventListener('deviceorientation', onTilt);
+    });
+  }
+
+  /* ==========================================================================
+   * 9. LOCK GUIDE (Visual How-to-Open Lock Library — Active on All Rooms)
+   * ========================================================================== */
+  function openLockGuidesTool() {
+    var cfg = HOST.getConfig();
+    var room = HOST.getRoom();
+    var roomIdLower = String(room.roomId || '').trim().toLowerCase();
+    var allGuides = (cfg.lockGuides || []).filter(function (g) {
+      var rids = Array.isArray(g.roomIds) && g.roomIds.length ? g.roomIds : ['ALL'];
+      if (rids.indexOf('ALL') !== -1 || rids.indexOf('all') !== -1) return true;
+      return roomIdLower && rids.indexOf(roomIdLower) !== -1;
+    });
+
+    var html =
+      '<div style="display:flex;flex-direction:column;gap:14px;height:100%;">' +
+        '<div id="lockGuideGridView" style="display:flex;flex-direction:column;gap:12px;">' +
+          (allGuides.length
+            ? '<div style="font-size:0.9rem;color:var(--muted);">Tap the lock that matches the one in your room to see how to open it.</div>' +
+              '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;">' +
+              allGuides.map(function (g, idx) {
+                var thumb = g.thumbnailUrl || (g.mediaType === 'IMAGE' ? g.mediaUrl : '');
+                var badge = g.mediaType === 'VIDEO' ? '🎬 Video Guide' : (g.mediaType === 'IMAGE' ? '🖼️ Visual Guide' : '📋 Step Guide');
+                var thumbHtml = thumb
+                  ? '<img src="' + global.MRTimer.escapeHtml(thumb) + '" alt="' + global.MRTimer.escapeHtml(g.lockName) + '" style="width:100%;height:100%;object-fit:cover;display:block;" />'
+                  : '<div style="font-size:2.4rem;line-height:1;">🔒</div>';
+                return '<button type="button" onclick="MRTools._openLockDetail(' + idx + ')" ' +
+                  'style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.14);border-radius:16px;padding:10px;cursor:pointer;display:flex;flex-direction:column;gap:10px;text-align:left;color:#fff;transition:transform .12s,border-color .12s;">' +
+                  '<div style="width:100%;height:112px;border-radius:11px;overflow:hidden;background:rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;">' + thumbHtml + '</div>' +
+                  '<div style="display:flex;flex-direction:column;gap:4px;padding:0 2px;">' +
+                    '<div style="font-size:1rem;font-weight:700;color:#fff;line-height:1.25;">' + global.MRTimer.escapeHtml(g.lockName) + '</div>' +
+                    '<div style="font-size:0.76rem;color:var(--muted);font-weight:600;">' + badge + '</div>' +
+                  '</div>' +
+                '</button>';
+              }).join('') +
+              '</div>'
+            : '<div style="padding:28px;text-align:center;color:var(--muted);background:rgba(255,255,255,0.04);border-radius:14px;border:1px solid rgba(255,255,255,0.08);">No locks have been added to the <strong>Lock_Guides</strong> tab in your Google Sheet yet.</div>') +
+        '</div>' +
+        '<div id="lockGuideDetailView" style="display:none;flex-direction:column;gap:14px;"></div>' +
+      '</div>';
+
+    global.MRTools._backToLockGrid = function () {
+      var detail = document.getElementById('lockGuideDetailView');
+      var grid = document.getElementById('lockGuideGridView');
+      if (detail) {
+        var v = detail.querySelector('video');
+        if (v) { try { v.pause(); } catch (e) {} }
+        detail.style.display = 'none';
+        detail.innerHTML = '';
+      }
+      if (grid) grid.style.display = 'flex';
+    };
+
+    global.MRTools._openLockZoom = function (src, title) {
+      var existing = document.getElementById('lockZoomOverlay');
+      if (existing) existing.remove();
+      var ov = document.createElement('div');
+      ov.id = 'lockZoomOverlay';
+      ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;gap:14px;';
+      ov.onclick = function () { ov.remove(); };
+      ov.innerHTML =
+        '<div style="font-size:1rem;font-weight:700;color:#fff;">' + global.MRTimer.escapeHtml(title || 'Lock Diagram') + ' — Tap anywhere to close</div>' +
+        '<img src="' + global.MRTimer.escapeHtml(src) + '" style="max-width:95vw;max-height:82vh;object-fit:contain;border-radius:12px;border:1px solid rgba(255,255,255,0.2);" />';
+      document.body.appendChild(ov);
+    };
+
+    global.MRTools._replayLockVideo = function () {
+      var v = document.getElementById('lockGuideVideoEl');
+      if (v) {
+        v.currentTime = 0;
+        v.play().catch(function () {});
+      }
+    };
+
+    global.MRTools._toggleLockMute = function () {
+      var v = document.getElementById('lockGuideVideoEl');
+      var btn = document.getElementById('lockGuideMuteBtn');
+      if (!v) return;
+      v.muted = !v.muted;
+      if (btn) btn.textContent = v.muted ? '🔇 Sound Off' : '🔊 Sound On';
+    };
+
+    global.MRTools._openLockDetail = async function (idx) {
+      var g = allGuides[idx];
+      if (!g) return;
+      var grid = document.getElementById('lockGuideGridView');
+      var detail = document.getElementById('lockGuideDetailView');
+      if (!detail) return;
+      if (grid) grid.style.display = 'none';
+
+      var resolvedMedia = g.mediaUrl;
+      if (resolvedMedia && global.MRTimer && global.MRTimer.resolveCachedMediaUrl) {
+        try { resolvedMedia = await global.MRTimer.resolveCachedMediaUrl(resolvedMedia); } catch (e) {}
+      }
+
+      var hasMedia = Boolean(resolvedMedia && (g.mediaType === 'VIDEO' || g.mediaType === 'IMAGE'));
+      var hasText = Boolean((g.stepByStepText && g.stepByStepText.trim()) || (g.proTip && g.proTip.trim()));
+
+      var mediaHtml = '';
+      if (g.mediaType === 'VIDEO' && resolvedMedia) {
+        mediaHtml =
+          '<div style="display:flex;flex-direction:column;gap:10px;background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.12);border-radius:14px;padding:12px;">' +
+            '<video id="lockGuideVideoEl" src="' + global.MRTimer.escapeHtml(resolvedMedia) + '" autoplay loop muted playsinline controls ' +
+              'style="width:100%;max-height:320px;border-radius:10px;background:#000;object-fit:contain;"></video>' +
+            '<div style="display:flex;gap:10px;flex-wrap:wrap;">' +
+              '<button type="button" onclick="MRTools._replayLockVideo()" style="flex:1;min-width:120px;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#fff;font-weight:700;cursor:pointer;">🔄 Replay</button>' +
+              '<button id="lockGuideMuteBtn" type="button" onclick="MRTools._toggleLockMute()" style="flex:1;min-width:120px;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#fff;font-weight:700;cursor:pointer;">🔇 Sound Off</button>' +
+            '</div>' +
+          '</div>';
+      } else if (g.mediaType === 'IMAGE' && resolvedMedia) {
+        mediaHtml =
+          '<div style="display:flex;flex-direction:column;gap:8px;background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.12);border-radius:14px;padding:12px;align-items:center;">' +
+            '<img src="' + global.MRTimer.escapeHtml(resolvedMedia) + '" alt="' + global.MRTimer.escapeHtml(g.lockName) + '" ' +
+              'onclick="MRTools._openLockZoom(this.src, \'' + global.MRTimer.escapeHtml(g.lockName).replace(/'/g, '&#39;') + '\')" ' +
+              'style="width:100%;max-height:320px;object-fit:contain;border-radius:10px;cursor:zoom-in;" />' +
+            '<div style="font-size:0.8rem;color:var(--muted);">🔍 Tap image to expand full-screen</div>' +
+          '</div>';
+      }
+
+      var textHtml = '';
+      if (hasText) {
+        textHtml = '<div style="display:flex;flex-direction:column;gap:12px;">';
+        if (g.stepByStepText && g.stepByStepText.trim()) {
+          textHtml +=
+            '<div style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:14px;padding:14px 16px;">' +
+              '<div style="font-size:0.78rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);font-weight:700;margin-bottom:8px;">How to Open</div>' +
+              '<div style="font-size:1rem;line-height:1.6;color:#f8fafc;white-space:pre-line;">' + global.MRTimer.escapeHtml(g.stepByStepText) + '</div>' +
+            '</div>';
+        }
+        if (g.proTip && g.proTip.trim()) {
+          textHtml +=
+            '<div style="background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.45);border-radius:14px;padding:13px 16px;">' +
+              '<div style="font-size:0.8rem;text-transform:uppercase;letter-spacing:0.08em;color:#fbbf24;font-weight:800;margin-bottom:5px;">💡 Pro Tip</div>' +
+              '<div style="font-size:0.95rem;line-height:1.5;color:#fef3c7;white-space:pre-line;">' + global.MRTimer.escapeHtml(g.proTip) + '</div>' +
+            '</div>';
+        }
+        textHtml += '</div>';
+      }
+
+      var layoutStyle = (hasMedia && hasText)
+        ? 'display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;align-items:start;'
+        : 'display:flex;flex-direction:column;gap:14px;';
+
+      detail.innerHTML =
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">' +
+          '<button type="button" onclick="MRTools._backToLockGrid()" style="padding:9px 15px;border-radius:10px;border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.08);color:#fff;font-weight:700;cursor:pointer;">← All Locks</button>' +
+          '<div style="font-size:1.2rem;font-weight:800;color:#fff;">🔒 ' + global.MRTimer.escapeHtml(g.lockName) + '</div>' +
+        '</div>' +
+        '<div style="' + layoutStyle + '">' + mediaHtml + textHtml + '</div>';
+
+      detail.style.display = 'flex';
+    };
+
+    openToolShell('🔒 Lock Guide', html, null, function () {
+      var existing = document.getElementById('lockZoomOverlay');
+      if (existing) existing.remove();
     });
   }
 
@@ -827,6 +1027,7 @@
     openAudioLabTool: openAudioLabTool,
     openMapTool: openMapTool,
     openSafeTool: openSafeTool,
+    openLockGuidesTool: openLockGuidesTool,
     forceAppUpdate: forceAppUpdate
   };
 })(window);

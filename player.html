@@ -373,6 +373,7 @@
       background: rgba(200, 30, 37, 0.22); color: #ff8e93;
     }
     .clue-tag.media { background: rgba(59, 130, 246, 0.22); color: #93c5fd; }
+    .clue-tag.discovery { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; }
     .clue-card h3 { font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.08rem; }
     .clue-card p { font-size: 0.88rem; color: #d0d0dc; line-height: 1.45; }
     .clue-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; }
@@ -611,6 +612,10 @@
             <span class="tool-tile-icon">📝</span>
             <span class="tool-tile-name">Notepad</span>
           </button>
+          <button class="tool-tile" onclick="launchToolFromDrawer('LOCK_GUIDE')">
+            <span class="tool-tile-icon">🔒</span>
+            <span class="tool-tile-name">Lock Guide</span>
+          </button>
           <button id="phoneToolTile" class="tool-tile" style="display:none;" onclick="launchToolFromDrawer('PHONE')">
             <span class="tool-tile-icon">📱</span>
             <span class="tool-tile-name">Phone</span>
@@ -692,6 +697,7 @@
           <button class="tab-pill active" id="invTabAll" onclick="setInvFilter('ALL')">All Unlocked</button>
           <button class="tab-pill" id="invTabHints" onclick="setInvFilter('HINTS')">Hints</button>
           <button class="tab-pill" id="invTabMedia" onclick="setInvFilter('MEDIA')">Evidence / Media</button>
+          <button class="tab-pill" id="invTabDiscoveries" onclick="setInvFilter('DISCOVERIES')">🔎 Discoveries</button>
         </div>
         <div id="inventoryGrid" class="clue-grid"></div>
       </div>
@@ -1103,6 +1109,7 @@
     function launchToolFromDrawer(tool) {
       closeModal('toolsModal');
       if (tool === 'NOTEPAD') openNotepadModal();
+      else if (tool === 'LOCK_GUIDE') MRTools.openLockGuidesTool();
       else if (tool === 'PHONE') openPhoneModal();
       else if (tool === 'CAMERA') openCameraModal();
       else if (tool === 'RADIO') MRTools.openRadioTool();
@@ -1198,7 +1205,7 @@
       LAST_HINT_COUNT = hints.length;
 
       // Update badges & open modals
-      document.getElementById('invBadge').textContent = String(hints.length);
+      document.getElementById('invBadge').textContent = String(hints.length + (state.discoveries || []).length);
       var unread = Number(state.unreadForPlayer) || 0;
       var chatBadge = document.getElementById('chatBadge');
       chatBadge.textContent = String(unread);
@@ -1459,8 +1466,34 @@
     }
 
     /* =========================================================================
-     * CLUE INVENTORY & VIEWER (With 1-Tap Next Hint Chaining!)
+     * CLUE INVENTORY, DISCOVERIES & VIEWER (With 1-Tap Next Hint Chaining!)
      * ========================================================================= */
+    async function recordToolDiscovery(entry) {
+      if (!ROOM_STATE || !CURRENT_STORE || !CURRENT_ROOM || !entry || !entry.id) return;
+      var list = (ROOM_STATE.discoveries || []).slice();
+      var idx = list.findIndex(function (d) { return d.id === entry.id; });
+      var item = {
+        id: String(entry.id),
+        toolName: String(entry.toolName || 'Tool'),
+        title: String(entry.title || 'Discovery'),
+        textContent: String(entry.textContent || ''),
+        mediaUrl: String(entry.mediaUrl || ''),
+        mediaType: String(entry.mediaType || ''),
+        discoveredAtMs: Date.now()
+      };
+      if (idx !== -1) {
+        if (list[idx].textContent === item.textContent && list[idx].mediaUrl === item.mediaUrl && list[idx].title === item.title) return;
+        list[idx] = item;
+      } else {
+        list.push(item);
+      }
+      handleRoomStateUpdate(Object.assign({}, ROOM_STATE, { discoveries: list }));
+      try {
+        await MRTimer.updateRoomFields(CURRENT_STORE.storeId, CURRENT_ROOM.roomId, { discoveries: list });
+      } catch (e) {}
+    }
+    window.recordToolDiscovery = recordToolDiscovery;
+
     function openInventoryModal() {
       document.getElementById('liveBanner').classList.remove('show');
       renderInventory();
@@ -1471,52 +1504,92 @@
       document.getElementById('invTabAll').classList.toggle('active', f === 'ALL');
       document.getElementById('invTabHints').classList.toggle('active', f === 'HINTS');
       document.getElementById('invTabMedia').classList.toggle('active', f === 'MEDIA');
+      var discTab = document.getElementById('invTabDiscoveries');
+      if (discTab) discTab.classList.toggle('active', f === 'DISCOVERIES');
       renderInventory();
     }
     function renderInventory() {
       var grid = document.getElementById('inventoryGrid');
       var list = (ROOM_STATE && ROOM_STATE.unlockedHints) || [];
-      var filtered = list.filter(function (item) {
-        if (INV_FILTER === 'HINTS') return item.countAsHint !== false;
-        if (INV_FILTER === 'MEDIA') return item.countAsHint === false;
-        return true;
-      });
+      var discoveries = (ROOM_STATE && ROOM_STATE.discoveries) || [];
 
-      if (!filtered.length) {
-        grid.innerHTML = '<p style="color:var(--muted);grid-column:1/-1;">No clues unlocked yet. Enter a hint code or evidence code on the keypad!</p>';
+      var cardsHtml = [];
+
+      if (INV_FILTER !== 'DISCOVERIES') {
+        var filteredHints = list.filter(function (item) {
+          if (INV_FILTER === 'HINTS') return item.countAsHint !== false;
+          if (INV_FILTER === 'MEDIA') return item.countAsHint === false;
+          return true;
+        });
+        filteredHints.forEach(function (item) {
+          var isEvidence = item.countAsHint === false || item.clueType === 'VIDEO_CLUE' || item.clueType === 'AUDIO_CLUE' || item.clueType === 'IMAGE_CLUE' || item.clueType === 'EVIDENCE_IMAGE';
+          var tagCls = isEvidence ? 'clue-tag media' : 'clue-tag';
+          var tagLbl = 'Hint • ' + item.code;
+          if (item.clueType === 'VIDEO_CLUE') tagLbl = 'Evidence Video';
+          else if (item.clueType === 'AUDIO_CLUE') tagLbl = 'Audio Clue';
+          else if (item.clueType === 'IMAGE_CLUE' || item.clueType === 'EVIDENCE_IMAGE' || (isEvidence && item.mediaUrl)) tagLbl = 'Evidence Photo';
+          else if (isEvidence) tagLbl = 'Evidence';
+          var nextBtn = '';
+          if (item.nextHintCode) {
+            var nextUnlocked = list.some(function (x) { return x.code === item.nextHintCode; });
+            if (!nextUnlocked) {
+              nextBtn = '<button class="btn-sm crimson" onclick="submitCode(\'' + MRTimer.escapeHtml(item.nextHintCode) + '\')">Unlock Next Hint (' + MRTimer.escapeHtml(item.nextHintCode) + ') →</button>';
+            }
+          }
+          cardsHtml.push(
+            '<div class="clue-card">' +
+              '<span class="' + tagCls + '">' + MRTimer.escapeHtml(tagLbl) + '</span>' +
+              '<h3>' + MRTimer.escapeHtml(item.title) + '</h3>' +
+              '<p style="white-space:pre-line;">' + MRTimer.escapeHtml(item.textContent || 'Tap View to inspect this clue.') + '</p>' +
+              '<div class="clue-actions">' +
+                '<button class="btn-sm" onclick="viewInventoryCode(\'' + MRTimer.escapeHtml(item.code) + '\')">View Clue</button>' +
+                nextBtn +
+              '</div></div>'
+          );
+        });
+      }
+
+      if (INV_FILTER === 'ALL' || INV_FILTER === 'DISCOVERIES') {
+        discoveries.forEach(function (d, idx) {
+          cardsHtml.push(
+            '<div class="clue-card">' +
+              '<span class="clue-tag discovery">🔎 ' + MRTimer.escapeHtml(d.toolName || 'Discovery') + '</span>' +
+              '<h3>' + MRTimer.escapeHtml(d.title) + '</h3>' +
+              '<p style="white-space:pre-line;">' + MRTimer.escapeHtml(d.textContent || 'Tap View to inspect this discovery.') + '</p>' +
+              '<div class="clue-actions">' +
+                '<button class="btn-sm" onclick="viewDiscoveryIndex(' + idx + ')">View Discovery</button>' +
+              '</div></div>'
+          );
+        });
+      }
+
+      if (!cardsHtml.length) {
+        var emptyMsg = INV_FILTER === 'DISCOVERIES'
+          ? 'No tool discoveries yet. Solved puzzles from Terminal, Safe, Radio, Blueprint, CCTV, and Phone appear here automatically!'
+          : 'No clues unlocked yet. Enter a hint code or evidence code on the keypad, or solve a Room Tool puzzle!';
+        grid.innerHTML = '<p style="color:var(--muted);grid-column:1/-1;">' + emptyMsg + '</p>';
         return;
       }
 
-      grid.innerHTML = filtered.map(function (item) {
-        var isEvidence = item.countAsHint === false || item.clueType === 'VIDEO_CLUE' || item.clueType === 'AUDIO_CLUE' || item.clueType === 'IMAGE_CLUE' || item.clueType === 'EVIDENCE_IMAGE';
-        var tagCls = isEvidence ? 'clue-tag media' : 'clue-tag';
-        var tagLbl = 'Hint • ' + item.code;
-        if (item.clueType === 'VIDEO_CLUE') tagLbl = 'Evidence Video';
-        else if (item.clueType === 'AUDIO_CLUE') tagLbl = 'Audio Clue';
-        else if (item.clueType === 'IMAGE_CLUE' || item.clueType === 'EVIDENCE_IMAGE' || (isEvidence && item.mediaUrl)) tagLbl = 'Evidence Photo';
-        else if (isEvidence) tagLbl = 'Evidence';
-        var nextBtn = '';
-        if (item.nextHintCode) {
-          var nextUnlocked = list.some(function (x) { return x.code === item.nextHintCode; });
-          if (!nextUnlocked) {
-            nextBtn = '<button class="btn-sm crimson" onclick="submitCode(\'' + MRTimer.escapeHtml(item.nextHintCode) + '\')">Unlock Next Hint (' + MRTimer.escapeHtml(item.nextHintCode) + ') →</button>';
-          }
-        }
-        return '<div class="clue-card">' +
-          '<span class="' + tagCls + '">' + MRTimer.escapeHtml(tagLbl) + '</span>' +
-          '<h3>' + MRTimer.escapeHtml(item.title) + '</h3>' +
-          '<p>' + MRTimer.escapeHtml(item.textContent || 'Tap View to inspect this clue.') + '</p>' +
-          '<div class="clue-actions">' +
-            '<button class="btn-sm" onclick="viewInventoryCode(\'' + MRTimer.escapeHtml(item.code) + '\')">View Clue</button>' +
-            nextBtn +
-          '</div></div>';
-      }).join('');
+      grid.innerHTML = cardsHtml.join('');
     }
 
     function viewInventoryCode(code) {
       var list = (ROOM_STATE && ROOM_STATE.unlockedHints) || [];
       var found = list.find(function (x) { return x.code === code; });
       if (found) openClueViewer(found);
+    }
+
+    function viewDiscoveryIndex(idx) {
+      var list = (ROOM_STATE && ROOM_STATE.discoveries) || [];
+      var d = list[idx];
+      if (!d) return;
+      openClueViewer({
+        title: (d.toolName ? d.toolName + ' — ' : '') + d.title,
+        textContent: d.textContent,
+        mediaUrl: d.mediaUrl,
+        clueType: d.mediaType === 'VIDEO' ? 'VIDEO_CLUE' : (d.mediaType === 'AUDIO' ? 'AUDIO_CLUE' : (d.mediaUrl ? 'IMAGE_CLUE' : ''))
+      });
     }
 
     async function openClueViewer(item) {
@@ -1534,7 +1607,7 @@
       }
 
       if (item.textContent) {
-        html += '<p style="font-size:1.05rem;line-height:1.55;color:#ececf4;">' + MRTimer.escapeHtml(item.textContent) + '</p>';
+        html += '<p style="font-size:1.05rem;line-height:1.55;color:#ececf4;white-space:pre-line;">' + MRTimer.escapeHtml(item.textContent) + '</p>';
       }
 
       if (item.nextHintCode) {
@@ -1877,6 +1950,14 @@
         MRTimer.playSound('chat');
         handleRoomStateUpdate(Object.assign({}, ROOM_STATE, { phoneThreads: latest }));
         await MRTimer.updateRoomFields(CURRENT_STORE.storeId, CURRENT_ROOM.roomId, { phoneThreads: latest });
+        if (auto) {
+          recordToolDiscovery({
+            id: 'phone_sms_' + norm + '_' + String(auto.keyword || 'any').toLowerCase(),
+            toolName: 'Phone (Text)',
+            title: (auto.contactName || 'Contact') + ' (' + (latest[norm].displayNumber || norm) + ')',
+            textContent: reply
+          });
+        }
       }, 1600);
     }
 
@@ -1986,6 +2067,15 @@
       var isVm = match.callType === 'VOICEMAIL';
       badge.textContent = isVm ? 'VOICEMAIL' : 'CONNECTED';
       tBox.textContent = match.transcript || (isVm ? 'Playing voicemail message...' : 'Call connected...');
+
+      recordToolDiscovery({
+        id: 'phone_call_' + norm,
+        toolName: isVm ? 'Phone (Voicemail)' : 'Phone (Call)',
+        title: (match.contactName || 'Caller') + ' (' + (match.displayNumber || norm) + ')',
+        textContent: match.transcript || (isVm ? 'Voicemail audio message' : 'Call audio message'),
+        mediaUrl: match.audioUrl || '',
+        mediaType: match.audioUrl ? 'AUDIO' : ''
+      });
 
       if (isVm) {
         playPhoneTone_([1000], 350);
@@ -2206,10 +2296,18 @@
       (MASTER_CONFIG.hints || []).forEach(function (h) {
         if (h.roomId === CURRENT_ROOM.roomId && h.clueType === 'VIDEO_CLUE' && h.mediaUrl) urls.push(h.mediaUrl);
       });
+      var ridLower = String(CURRENT_ROOM.roomId || '').trim().toLowerCase();
+      (MASTER_CONFIG.lockGuides || []).forEach(function (g) {
+        var rids = Array.isArray(g.roomIds) && g.roomIds.length ? g.roomIds : ['ALL'];
+        if (rids.indexOf('ALL') !== -1 || rids.indexOf('all') !== -1 || (ridLower && rids.indexOf(ridLower) !== -1)) {
+          if (g.thumbnailUrl) urls.push(g.thumbnailUrl);
+          if (g.mediaUrl) urls.push(g.mediaUrl);
+        }
+      });
       var msg = document.getElementById('adminStatusMsg');
-      if (!silent) msg.textContent = 'Caching videos locally for zero-buffer playback...';
+      if (!silent) msg.textContent = 'Caching videos & lock guides locally for zero-buffer playback...';
       await MRTimer.precacheMediaUrls(urls, function (done, total) {
-        if (!silent) msg.textContent = 'Cached ' + done + ' of ' + total + ' video file(s).';
+        if (!silent) msg.textContent = 'Cached ' + done + ' of ' + total + ' media file(s).';
       });
     }
 

@@ -193,6 +193,7 @@
       introSkipped: false,
       winMethod: '',
       unlockedHints: [],
+      discoveries: [],
       chatMessages: [],
       unreadForMaster: 0,
       unreadForPlayer: 0,

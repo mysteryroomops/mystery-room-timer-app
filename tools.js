@@ -1,0 +1,653 @@
+/**
+ * ============================================================================
+ * MYSTERY ROOM TIMER APP 3.0 — MODULAR ROOM TOOLS ENGINE (v1.1)
+ * ============================================================================
+ * Powers:
+ *  1. QR Evidence Scanner (inside existing Forensic Decoder Camera)
+ *  2. Secret Radio / Frequency Tuner (Web Audio static + Sheet stations)
+ *  3. Classified Terminal / Case Database (In-App Keyboard lookup)
+ *  4. Interactive Cipher & Codebreaker Kit (Caesar Wheel + Morse + NATO)
+ *  5. Multi-Cam Security Monitor (CCTV with unlockable feeds)
+ *  6. Audio Lab / Voice Unscrambler (Reverse + Speed 0.5x–2.0x)
+ *  7. Interactive Blueprint / Map Pin-Drop
+ *  8. Safe-Cracker Rotary / Tilt Dial
+ * ============================================================================
+ */
+(function (global) {
+  'use strict';
+
+  var HOST = {
+    getConfig: function () { return global.MASTER_CONFIG || {}; },
+    getRoom: function () { return global.CURRENT_ROOM || {}; },
+    getState: function () { return global.ROOM_STATE || {}; },
+    openKb: function (ph, init, cb, lbl, num) { if (global.openInAppKb) global.openInAppKb(ph, init, cb, lbl, num); },
+    submitCode: function (code) { if (global.submitCode) global.submitCode(code); },
+    closeCamera: function () { if (global.closeCameraModal) global.closeCameraModal(); }
+  };
+
+  /* ==========================================================================
+   * 1. QR EVIDENCE SCANNER (Plugs into existing #cameraPreview)
+   * ========================================================================== */
+  var _qrTimer = null;
+  var _qrCanvas = null;
+  var _qrCtx = null;
+  var _qrDetector = null;
+  var _qrLastCode = '';
+  var _qrLastTs = 0;
+
+  function startQrScan() {
+    stopQrScan();
+    var vid = document.getElementById('cameraPreview');
+    var status = document.getElementById('cameraStatus');
+    if (!vid) return;
+
+    if ('BarcodeDetector' in global) {
+      try { _qrDetector = new global.BarcodeDetector({ formats: ['qr_code', 'code_128', 'ean_13'] }); } catch (e) { _qrDetector = null; }
+    }
+    if (!_qrCanvas) {
+      _qrCanvas = document.createElement('canvas');
+      _qrCtx = _qrCanvas.getContext('2d', { willReadFrequently: true });
+    }
+    if (status) status.textContent = 'QR Scanner active — hold any prop QR code steady inside the frame...';
+
+    _qrTimer = setInterval(async function () {
+      if (!vid || vid.readyState < 2 || !vid.videoWidth) return;
+      var codeText = '';
+      if (_qrDetector) {
+        try {
+          var found = await _qrDetector.detect(vid);
+          if (found && found.length && found[0].rawValue) codeText = String(found[0].rawValue).trim();
+        } catch (e) {}
+      }
+      if (!codeText && global.jsQR) {
+        try {
+          var w = Math.min(480, vid.videoWidth);
+          var h = Math.round(vid.videoHeight * (w / vid.videoWidth));
+          _qrCanvas.width = w;
+          _qrCanvas.height = h;
+          _qrCtx.drawImage(vid, 0, 0, w, h);
+          var imgData = _qrCtx.getImageData(0, 0, w, h);
+          var decoded = global.jsQR(imgData.data, w, h, { inversionAttempts: 'dontInvert' });
+          if (decoded && decoded.data) codeText = String(decoded.data).trim();
+        } catch (e) {}
+      }
+
+      if (codeText) {
+        var now = Date.now();
+        if (codeText === _qrLastCode && now - _qrLastTs < 3000) return;
+        _qrLastCode = codeText;
+        _qrLastTs = now;
+        stopQrScan();
+        if (global.MRTimer) global.MRTimer.playSound('hint');
+        if (status) status.textContent = 'QR Detected: ' + codeText;
+        HOST.closeCamera();
+        HOST.submitCode(codeText);
+      }
+    }, 320);
+  }
+
+  function stopQrScan() {
+    if (_qrTimer) {
+      clearInterval(_qrTimer);
+      _qrTimer = null;
+    }
+  }
+
+  /* ==========================================================================
+   * SHARED TOOL MODAL SHELL (Renders any of the 7 mini-apps cleanly!)
+   * ========================================================================== */
+  var _activeCleanup = null;
+
+  function openToolShell(title, htmlContent, onMount, onClose) {
+    closeToolShell();
+    var modal = document.getElementById('genericToolModal');
+    var titleEl = document.getElementById('genericToolTitle');
+    var bodyEl = document.getElementById('genericToolBody');
+    if (!modal || !titleEl || !bodyEl) return;
+
+    titleEl.textContent = title;
+    bodyEl.innerHTML = htmlContent;
+    _activeCleanup = onClose || null;
+    modal.classList.add('open');
+    if (onMount) onMount(bodyEl);
+  }
+
+  function closeToolShell() {
+    if (_activeCleanup) {
+      try { _activeCleanup(); } catch (e) {}
+      _activeCleanup = null;
+    }
+    var modal = document.getElementById('genericToolModal');
+    if (modal) modal.classList.remove('open');
+  }
+
+  /* ==========================================================================
+   * 2. SECRET RADIO / FREQUENCY TUNER (Live Web Audio Static + Sheet Stations)
+   * ========================================================================== */
+  function openRadioTool() {
+    var room = HOST.getRoom();
+    var cfg = HOST.getConfig();
+    var stations = (cfg.radioStations || []).filter(function (s) { return s.roomId === room.roomId; });
+    if (!stations.length) {
+      stations = [
+        { frequency: 104.7, stationName: 'Emergency Broadcast (Demo)', audioUrl: '', transcript: 'Signal locked at 104.7 MHz: "The spare key is taped behind the third pipe on the left."' }
+      ];
+    }
+
+    var html =
+      '<div style="background:#0d0d11;border:1px solid var(--border);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:16px;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;">' +
+          '<div><div style="font-size:0.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.1em;">FM Band Receiver</div>' +
+          '<div id="radioFreqReadout" style="font-family:\'Bricolage Grotesque\',sans-serif;font-size:3rem;font-weight:800;color:#ff555c;font-variant-numeric:tabular-nums;">88.0 MHz</div></div>' +
+          '<div id="radioSignalPill" style="padding:6px 14px;border-radius:999px;background:#22222b;font-size:0.82rem;font-weight:700;color:var(--muted);">NO SIGNAL (STATIC)</div>' +
+        '</div>' +
+        '<input id="radioSlider" type="range" min="875" max="1080" step="1" value="880" style="width:100%;accent-color:#c81e25;height:36px;cursor:pointer;" />' +
+        '<div style="display:flex;justify-content:space-between;font-size:0.76rem;color:var(--muted);"><span>87.5</span><span>92.0</span><span>96.0</span><span>100.0</span><span>104.0</span><span>108.0 MHz</span></div>' +
+        '<div style="display:flex;gap:10px;align-items:center;">' +
+          '<button id="radioPowerBtn" class="btn-sm crimson" style="padding:10px 18px;font-size:0.9rem;">🔊 Turn Radio On</button>' +
+          '<button class="btn-sm" onclick="MRTools._nudgeRadio(-1)">-0.1</button>' +
+          '<button class="btn-sm" onclick="MRTools._nudgeRadio(1)">+0.1</button>' +
+        '</div>' +
+        '<div id="radioTranscriptBox" style="min-height:90px;background:#15151b;border:1px solid var(--border);border-radius:12px;padding:14px;font-size:0.95rem;line-height:1.5;color:#d6d6e2;">Turn the radio on and slide the frequency dial to search for hidden transmissions...</div>' +
+        '<audio id="radioAudioEl" style="display:none;" loop></audio>' +
+      '</div>';
+
+    var audioCtx = null;
+    var noiseNode = null;
+    var noiseGain = null;
+    var isOn = false;
+    var activeStationUrl = '';
+
+    function stopRadioAudio() {
+      isOn = false;
+      try { if (noiseNode) noiseNode.stop(); } catch (e) {}
+      noiseNode = null;
+      if (audioCtx) { try { audioCtx.close(); } catch (e) {} audioCtx = null; }
+      var a = document.getElementById('radioAudioEl');
+      if (a) { a.pause(); a.removeAttribute('src'); }
+    }
+
+    function updateDial() {
+      var sl = document.getElementById('radioSlider');
+      if (!sl) return;
+      var freq = Number(sl.value) / 10;
+      document.getElementById('radioFreqReadout').textContent = freq.toFixed(1) + ' MHz';
+
+      var best = null;
+      var minDiff = 999;
+      stations.forEach(function (st) {
+        var d = Math.abs(Number(st.frequency) - freq);
+        if (d < minDiff) { minDiff = d; best = st; }
+      });
+
+      var pill = document.getElementById('radioSignalPill');
+      var box = document.getElementById('radioTranscriptBox');
+      var aEl = document.getElementById('radioAudioEl');
+
+      if (!isOn) {
+        pill.textContent = 'RADIO OFF';
+        pill.style.background = '#22222b';
+        pill.style.color = '#9f9fb0';
+        return;
+      }
+
+      if (best && minDiff <= 0.15) {
+        pill.textContent = '● SIGNAL LOCKED: ' + (best.stationName || 'TRANSMISSION');
+        pill.style.background = 'rgba(34,197,94,0.22)';
+        pill.style.color = '#86efac';
+        box.textContent = best.transcript || ('Receiving clear transmission on ' + freq.toFixed(1) + ' MHz...');
+        if (noiseGain) noiseGain.gain.value = 0.01;
+        if (best.audioUrl && activeStationUrl !== best.audioUrl) {
+          activeStationUrl = best.audioUrl;
+          aEl.src = best.audioUrl;
+          aEl.play().catch(function () {});
+        }
+      } else {
+        pill.textContent = minDiff <= 0.6 ? 'WEAK SIGNAL...' : 'STATIC';
+        pill.style.background = minDiff <= 0.6 ? 'rgba(245,158,11,0.22)' : '#22222b';
+        pill.style.color = minDiff <= 0.6 ? '#fde68a' : '#9f9fb0';
+        box.textContent = minDiff <= 0.6 ? 'You hear faint voices through the static... fine-tune the dial!' : 'Static... keep scanning the FM band.';
+        if (noiseGain) noiseGain.gain.value = minDiff <= 0.6 ? 0.06 : 0.12;
+        if (activeStationUrl) {
+          activeStationUrl = '';
+          aEl.pause();
+        }
+      }
+    }
+
+    global.MRTools._nudgeRadio = function (delta) {
+      var sl = document.getElementById('radioSlider');
+      if (!sl) return;
+      sl.value = Math.max(875, Math.min(1080, Number(sl.value) + delta));
+      updateDial();
+    };
+
+    openToolShell('📻 Secret Radio Tuner', html, function () {
+      var sl = document.getElementById('radioSlider');
+      var btn = document.getElementById('radioPowerBtn');
+      sl.addEventListener('input', updateDial);
+      btn.addEventListener('click', function () {
+        if (isOn) {
+          stopRadioAudio();
+          btn.textContent = '🔊 Turn Radio On';
+          updateDial();
+          return;
+        }
+        isOn = true;
+        btn.textContent = '🔇 Turn Radio Off';
+        try {
+          var Ctx = global.AudioContext || global.webkitAudioContext;
+          audioCtx = new Ctx();
+          var buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 2, audioCtx.sampleRate);
+          var data = buf.getChannelData(0);
+          for (var i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+          noiseNode = audioCtx.createBufferSource();
+          noiseNode.buffer = buf;
+          noiseNode.loop = true;
+          noiseGain = audioCtx.createGain();
+          noiseGain.gain.value = 0.12;
+          noiseNode.connect(noiseGain);
+          noiseGain.connect(audioCtx.destination);
+          noiseNode.start();
+        } catch (e) {}
+        updateDial();
+      });
+    }, stopRadioAudio);
+  }
+
+  /* ==========================================================================
+   * 3. CLASSIFIED TERMINAL / CASE DATABASE (Retro Agency Computer)
+   * ========================================================================== */
+  function openTerminalTool() {
+    var room = HOST.getRoom();
+    var cfg = HOST.getConfig();
+    var files = (cfg.terminalFiles || []).filter(function (f) { return f.roomId === room.roomId; });
+    if (!files.length) {
+      files = [
+        { accessKey: 'SPIDER', fileTitle: 'CASE FILE #009 — RED NOTICE (DEMO)', contentText: 'SUSPECT ALIAS: SPIDER\nLAST KNOWN VAULT ACCESS: 04:19 AM\nNOTE: Check the painting frame for the secondary cipher key.', mediaUrl: '' }
+      ];
+    }
+
+    var html =
+      '<div style="background:#050a06;border:1px solid #1e4620;border-radius:14px;padding:18px;font-family:monospace;color:#4ade80;display:flex;flex-direction:column;gap:14px;flex:1;">' +
+        '<div style="font-size:0.82rem;opacity:0.8;">MYSTERY ROOM SECURE TERMINAL v3.1 — AUTHORIZED ACCESS ONLY</div>' +
+        '<div id="termOutput" style="flex:1;min-height:220px;max-height:360px;overflow-y:auto;white-space:pre-wrap;line-height:1.55;font-size:0.95rem;background:#020503;padding:14px;border-radius:10px;border:1px solid #163318;">> READY.\n> ENTER CASE ID, USERNAME, OR ACCESS KEY TO RETRIEVE CLASSIFIED FILES.</div>' +
+        '<div id="termMediaSlot"></div>' +
+        '<button class="btn-sm crimson" style="align-self:flex-start;padding:12px 20px;font-family:\'Sora\',sans-serif;" onclick="MRTools._promptTerminal()">⌨️ Enter Access Key / Command</button>' +
+      '</div>';
+
+    global.MRTools._promptTerminal = function () {
+      HOST.openKb('Enter Case ID or Access Key...', '', function (val) {
+        var key = String(val || '').trim().toUpperCase();
+        if (!key) return;
+        var out = document.getElementById('termOutput');
+        var slot = document.getElementById('termMediaSlot');
+        var match = files.find(function (f) { return String(f.accessKey || '').trim().toUpperCase() === key; });
+        if (!match) {
+          if (global.MRTimer) global.MRTimer.playSound('error');
+          out.textContent += '\n\n> QUERY: ' + key + '\n[ACCESS DENIED] NO RECORD FOUND.';
+          out.scrollTop = out.scrollHeight;
+          return;
+        }
+        if (global.MRTimer) global.MRTimer.playSound('hint');
+        out.textContent += '\n\n> QUERY: ' + key + '\n[RECORD DECRYPTED] ' + match.fileTitle + '\n----------------------------------------\n' + (match.contentText || '');
+        out.scrollTop = out.scrollHeight;
+        if (match.mediaUrl) {
+          if (/\.mp4($|\?)/i.test(match.mediaUrl)) {
+            slot.innerHTML = '<video controls autoplay playsinline style="width:100%;max-height:240px;border-radius:10px;" src="' + global.MRTimer.escapeHtml(match.mediaUrl) + '"></video>';
+          } else {
+            slot.innerHTML = '<img style="width:100%;max-height:240px;object-fit:contain;border-radius:10px;" src="' + global.MRTimer.escapeHtml(match.mediaUrl) + '" />';
+          }
+        } else {
+          slot.innerHTML = '';
+        }
+      }, 'Execute');
+    };
+
+    openToolShell('💻 Classified Terminal', html);
+  }
+
+  /* ==========================================================================
+   * 4. INTERACTIVE CIPHER & CODEBREAKER KIT (Caesar Wheel + Morse + NATO)
+   * ========================================================================== */
+  function openCipherTool() {
+    var morseMap = {
+      A:'.-',B:'-...',C:'-.-.',D:'-..',E:'.',F:'..-.',G:'--.',H:'....',I:'..',J:'.---',
+      K:'-.-',L:'.-..',M:'--',N:'-.',O:'---',P:'.--.',Q:'--.-',R:'.-.',S:'...',T:'-',
+      U:'..-',V:'...-',W:'.--',X:'-..-',Y:'-.--',Z:'--..',
+      '0':'-----','1':'.----','2':'..---','3':'...--','4':'....-','5':'.....',
+      '6':'-....','7':'--...','8':'---..','9':'----.'
+    };
+    var nato = 'A-Alpha  B-Bravo  C-Charlie  D-Delta  E-Echo  F-Foxtrot  G-Golf  H-Hotel  I-India  J-Juliet  K-Kilo  L-Lima  M-Mike  N-November  O-Oscar  P-Papa  Q-Quebec  R-Romeo  S-Sierra  T-Tango  U-Uniform  V-Victor  W-Whiskey  X-Xray  Y-Yankee  Z-Zulu';
+
+    var html =
+      '<div class="tab-bar">' +
+        '<button class="tab-pill active" id="ciphTabCaesar" onclick="MRTools._ciphTab(\'CAESAR\')">🔄 Caesar Shift</button>' +
+        '<button class="tab-pill" id="ciphTabMorse" onclick="MRTools._ciphTab(\'MORSE\')">••• Morse Code</button>' +
+        '<button class="tab-pill" id="ciphTabNato" onclick="MRTools._ciphTab(\'NATO\')">📻 NATO Phonetic</button>' +
+      '</div>' +
+      '<div id="ciphCaesarView" style="display:flex;flex-direction:column;gap:14px;background:#101014;padding:16px;border-radius:12px;border:1px solid var(--border);">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+          '<span style="font-weight:700;">Shift Amount: <strong id="caesarShiftLbl" style="color:#ff6b72;">+3</strong></span>' +
+          '<button class="btn-sm crimson" onclick="MRTools._promptCaesarText()">⌨️ Enter Coded Text</button>' +
+        '</div>' +
+        '<input id="caesarSlider" type="range" min="-25" max="25" value="3" style="width:100%;accent-color:#c81e25;" />' +
+        '<div id="caesarMapPreview" style="font-family:monospace;font-size:0.85rem;color:var(--muted);letter-spacing:0.1em;overflow-x:auto;"></div>' +
+        '<div id="caesarResult" style="background:#191921;padding:14px;border-radius:10px;font-family:monospace;font-size:1.15rem;color:#86efac;min-height:54px;">Tap "Enter Coded Text" to decode a cipher message...</div>' +
+      '</div>' +
+      '<div id="ciphMorseView" style="display:none;flex-direction:column;gap:12px;background:#101014;padding:16px;border-radius:12px;border:1px solid var(--border);">' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
+          '<button class="btn-sm crimson" style="padding:12px 20px;font-size:1.1rem;" onclick="MRTools._morseTap(\'.\')">• Dot</button>' +
+          '<button class="btn-sm crimson" style="padding:12px 20px;font-size:1.1rem;" onclick="MRTools._morseTap(\'-\')">— Dash</button>' +
+          '<button class="btn-sm" onclick="MRTools._morseTap(\' \')">Next Letter</button>' +
+          '<button class="btn-sm" onclick="MRTools._morseClear()">Clear</button>' +
+        '</div>' +
+        '<div id="morseCodeOut" style="font-family:monospace;font-size:1.2rem;color:#fde047;min-height:28px;"></div>' +
+        '<div id="morseDecodedOut" style="font-family:\'Bricolage Grotesque\',sans-serif;font-size:1.5rem;font-weight:700;color:#86efac;min-height:36px;"></div>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px;font-family:monospace;font-size:0.82rem;max-height:170px;overflow-y:auto;">' +
+          Object.keys(morseMap).map(function (k) {
+            return '<div style="background:#1c1c24;padding:5px 8px;border-radius:6px;text-align:center;"><strong>' + k + '</strong> ' + morseMap[k] + '</div>';
+          }).join('') +
+        '</div>' +
+      '</div>' +
+      '<div id="ciphNatoView" style="display:none;background:#101014;padding:16px;border-radius:12px;border:1px solid var(--border);line-height:2;font-size:0.95rem;">' + nato + '</div>';
+
+    var caesarRaw = '';
+    var morseBuf = '';
+    var invMorse = {};
+    Object.keys(morseMap).forEach(function (k) { invMorse[morseMap[k]] = k; });
+
+    function updateCaesar() {
+      var sl = document.getElementById('caesarSlider');
+      if (!sl) return;
+      var sh = Number(sl.value);
+      document.getElementById('caesarShiftLbl').textContent = (sh >= 0 ? '+' : '') + sh;
+      var alpha = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+      var shifted = alpha.split('').map(function (c, i) { return alpha[(i + sh + 26) % 26]; }).join('');
+      document.getElementById('caesarMapPreview').innerHTML = 'IN : ' + alpha + '<br/>OUT: ' + shifted;
+      if (caesarRaw) {
+        var decoded = caesarRaw.toUpperCase().replace(/[A-Z]/g, function (ch) {
+          var idx = alpha.indexOf(ch);
+          return alpha[(idx + sh + 26) % 26];
+        });
+        document.getElementById('caesarResult').textContent = caesarRaw.toUpperCase() + '  →  ' + decoded;
+      }
+    }
+
+    global.MRTools._ciphTab = function (t) {
+      document.getElementById('ciphTabCaesar').classList.toggle('active', t === 'CAESAR');
+      document.getElementById('ciphTabMorse').classList.toggle('active', t === 'MORSE');
+      document.getElementById('ciphTabNato').classList.toggle('active', t === 'NATO');
+      document.getElementById('ciphCaesarView').style.display = t === 'CAESAR' ? 'flex' : 'none';
+      document.getElementById('ciphMorseView').style.display = t === 'MORSE' ? 'flex' : 'none';
+      document.getElementById('ciphNatoView').style.display = t === 'NATO' ? 'block' : 'none';
+    };
+    global.MRTools._promptCaesarText = function () {
+      HOST.openKb('Enter coded letters...', caesarRaw, function (v) { caesarRaw = v || ''; updateCaesar(); }, 'Decode');
+    };
+    global.MRTools._morseTap = function (sym) {
+      if (global.MRTimer) global.MRTimer.playSound(sym === '-' ? 'warn5Min' : 'key');
+      morseBuf += sym;
+      document.getElementById('morseCodeOut').textContent = morseBuf;
+      var decoded = morseBuf.trim().split(/\s+/).map(function (tok) { return invMorse[tok] || '?'; }).join('');
+      document.getElementById('morseDecodedOut').textContent = decoded;
+    };
+    global.MRTools._morseClear = function () {
+      morseBuf = '';
+      document.getElementById('morseCodeOut').textContent = '';
+      document.getElementById('morseDecodedOut').textContent = '';
+    };
+
+    openToolShell('🔐 Cipher & Codebreaker Kit', html, function () {
+      document.getElementById('caesarSlider').addEventListener('input', updateCaesar);
+      updateCaesar();
+    });
+  }
+
+  /* ==========================================================================
+   * 5. MULTI-CAM SECURITY MONITOR (CCTV)
+   * ========================================================================== */
+  var _unlockedCams = {};
+  function openCctvTool() {
+    var room = HOST.getRoom();
+    var cfg = HOST.getConfig();
+    var cams = (cfg.cctvCameras || []).filter(function (c) { return c.roomId === room.roomId; });
+    if (!cams.length) {
+      cams = [
+        { camLabel: 'CAM 01 — HALLWAY', videoUrl: '', unlockCode: '', caption: 'No motion detected. (Upload MP4 to R2 and add to CCTV_Cameras tab.)' },
+        { camLabel: 'CAM 02 — VAULT (LOCKED)', videoUrl: '', unlockCode: '4821', caption: 'Guard entered keypad code at 02:14.' }
+      ];
+    }
+
+    function renderGrid() {
+      var grid = document.getElementById('cctvGrid');
+      if (!grid) return;
+      grid.innerHTML = cams.map(function (c, idx) {
+        var locked = c.unlockCode && !_unlockedCams[room.roomId + '_' + idx];
+        if (locked) {
+          return '<div style="background:#0a0a0d;border:1px solid #333;border-radius:12px;padding:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:170px;">' +
+            '<div style="color:#ff555c;font-family:monospace;font-weight:700;">🔒 ' + global.MRTimer.escapeHtml(c.camLabel) + '</div>' +
+            '<button class="btn-sm crimson" onclick="MRTools._unlockCam(' + idx + ')">Enter Security Override</button></div>';
+        }
+        return '<div style="background:#0a0a0d;border:1px solid #1f3b22;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;">' +
+          '<div style="display:flex;justify-content:space-between;font-family:monospace;font-size:0.8rem;color:#4ade80;"><span>● REC ' + global.MRTimer.escapeHtml(c.camLabel) + '</span><span>LIVE</span></div>' +
+          (c.videoUrl ? '<video controls playsinline style="width:100%;max-height:180px;border-radius:8px;background:#000;" src="' + global.MRTimer.escapeHtml(c.videoUrl) + '"></video>' : '<div style="height:110px;display:flex;align-items:center;justify-content:center;background:#111;border-radius:8px;color:var(--muted);font-size:0.82rem;padding:10px;text-align:center;">' + global.MRTimer.escapeHtml(c.caption || 'Feed online') + '</div>') +
+          '</div>';
+      }).join('');
+    }
+
+    global.MRTools._unlockCam = function (idx) {
+      HOST.openKb('Enter Security Override Code...', '', function (val) {
+        if (String(val || '').trim().toUpperCase() === String(cams[idx].unlockCode || '').trim().toUpperCase()) {
+          _unlockedCams[room.roomId + '_' + idx] = true;
+          if (global.MRTimer) global.MRTimer.playSound('hint');
+          renderGrid();
+        } else {
+          if (global.MRTimer) global.MRTimer.playSound('error');
+        }
+      }, 'Unlock', true);
+    };
+
+    openToolShell('📹 Security Camera Monitor (CCTV)', '<div id="cctvGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;"></div>', renderGrid);
+  }
+
+  /* ==========================================================================
+   * 6. AUDIO LAB / VOICE UNSCRAMBLER (Reverse + Speed 0.5x–2.0x)
+   * ========================================================================== */
+  function openAudioLabTool() {
+    var st = HOST.getState();
+    var audioClues = (st.unlockedHints || []).filter(function (h) { return h.clueType === 'AUDIO_CLUE' && h.mediaUrl; });
+    var html =
+      '<div style="background:#101014;border:1px solid var(--border);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:14px;">' +
+        '<div style="font-size:0.9rem;color:var(--muted);">Unscramble backwards or speed-altered audio clues unlocked in your Clue Inventory.</div>' +
+        '<select id="audioLabSelect" class="form-select">' +
+          (audioClues.length
+            ? audioClues.map(function (a) { return '<option value="' + global.MRTimer.escapeHtml(a.mediaUrl) + '">' + global.MRTimer.escapeHtml(a.title) + '</option>'; }).join('')
+            : '<option value="">No AUDIO_CLUE unlocked yet (add an AUDIO_CLUE in Hints_And_Clues)</option>') +
+        '</select>' +
+        '<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">' +
+          '<label style="font-size:0.88rem;">Speed: <strong id="alSpeedLbl">1.0x</strong></label>' +
+          '<input id="alSpeed" type="range" min="0.5" max="2.0" step="0.1" value="1.0" style="flex:1;accent-color:#c81e25;" />' +
+          '<button id="alRevBtn" class="btn-sm" onclick="MRTools._toggleAlReverse()">⏪ Reverse: OFF</button>' +
+        '</div>' +
+        '<div style="display:flex;gap:10px;">' +
+          '<button class="btn-sm crimson" style="padding:10px 20px;" onclick="MRTools._playAl()">▶ Play Analyzed Audio</button>' +
+          '<button class="btn-sm" onclick="MRTools._stopAl()">■ Stop</button>' +
+        '</div>' +
+        '<p id="alStatus" style="font-size:0.84rem;color:#86efac;"></p>' +
+      '</div>';
+
+    var alCtx = null;
+    var alSrc = null;
+    var isRev = false;
+
+    function stopAl() {
+      try { if (alSrc) alSrc.stop(); } catch (e) {}
+      alSrc = null;
+      if (alCtx) { try { alCtx.close(); } catch (e) {} alCtx = null; }
+    }
+
+    global.MRTools._toggleAlReverse = function () {
+      isRev = !isRev;
+      var b = document.getElementById('alRevBtn');
+      if (b) { b.textContent = isRev ? '⏪ Reverse: ON' : '⏪ Reverse: OFF'; b.classList.toggle('crimson', isRev); }
+    };
+    global.MRTools._stopAl = stopAl;
+    global.MRTools._playAl = async function () {
+      stopAl();
+      var url = document.getElementById('audioLabSelect').value;
+      var status = document.getElementById('alStatus');
+      if (!url) { status.textContent = 'Unlock an AUDIO_CLUE code first to analyze it here.'; return; }
+      status.textContent = 'Decoding audio waveform...';
+      try {
+        var Ctx = global.AudioContext || global.webkitAudioContext;
+        alCtx = new Ctx();
+        var resp = await fetch(url);
+        var arr = await resp.arrayBuffer();
+        var buf = await alCtx.decodeAudioData(arr);
+        if (isRev) {
+          for (var ch = 0; ch < buf.numberOfChannels; ch++) Array.prototype.reverse.call(buf.getChannelData(ch));
+        }
+        alSrc = alCtx.createBufferSource();
+        alSrc.buffer = buf;
+        alSrc.playbackRate.value = Number(document.getElementById('alSpeed').value) || 1.0;
+        alSrc.connect(alCtx.destination);
+        alSrc.start();
+        status.textContent = 'Playing (' + (isRev ? 'Reversed, ' : '') + alSrc.playbackRate.value.toFixed(1) + 'x)...';
+      } catch (e) {
+        status.textContent = 'Could not decode audio URL (verify CORS is enabled on R2).';
+      }
+    };
+
+    openToolShell('🔊 Audio Lab / Voice Unscrambler', html, function () {
+      var sl = document.getElementById('alSpeed');
+      if (sl) sl.addEventListener('input', function () {
+        document.getElementById('alSpeedLbl').textContent = Number(sl.value).toFixed(1) + 'x';
+      });
+    }, stopAl);
+  }
+
+  /* ==========================================================================
+   * 7. INTERACTIVE BLUEPRINT / MAP PIN-DROP
+   * ========================================================================== */
+  function openMapTool() {
+    var room = HOST.getRoom();
+    var cfg = HOST.getConfig();
+    var puzzle = (cfg.mapPuzzles || []).find(function (m) { return m.roomId === room.roomId; }) || {
+      mapTitle: 'Blueprint Target Verification (Demo)',
+      mapImageUrl: '',
+      targetX: 62,
+      targetY: 40,
+      tolerance: 10,
+      rewardText: 'TARGET CONFIRMED! Secret Vault Code: 7-3-9-1'
+    };
+
+    var html =
+      '<div style="display:flex;flex-direction:column;gap:12px;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;"><strong>' + global.MRTimer.escapeHtml(puzzle.mapTitle) + '</strong><span id="mapCoordLbl" style="font-family:monospace;color:var(--muted);">Tap map to drop pin</span></div>' +
+        '<div id="mapStage" style="position:relative;width:100%;height:320px;background:#10151c;border:1px solid var(--border);border-radius:12px;overflow:hidden;cursor:crosshair;background-image:linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px);background-size:32px 32px;">' +
+          (puzzle.mapImageUrl ? '<img src="' + global.MRTimer.escapeHtml(puzzle.mapImageUrl) + '" style="width:100%;height:100%;object-fit:contain;pointer-events:none;" />' : '') +
+          '<div id="mapPin" style="display:none;position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:#c81e25;border:3px solid #fff;box-shadow:0 0 12px #c81e25;pointer-events:none;"></div>' +
+        '</div>' +
+        '<div id="mapFeedback" style="font-size:0.95rem;font-weight:700;min-height:24px;color:var(--muted);">Tap the exact target location on the map to verify coordinates.</div>' +
+      '</div>';
+
+    openToolShell('🗺️ Interactive Blueprint / Map', html, function () {
+      var stage = document.getElementById('mapStage');
+      stage.addEventListener('click', function (ev) {
+        var r = stage.getBoundingClientRect();
+        var xPct = Math.round(((ev.clientX - r.left) / r.width) * 100);
+        var yPct = Math.round(((ev.clientY - r.top) / r.height) * 100);
+        var pin = document.getElementById('mapPin');
+        pin.style.left = xPct + '%';
+        pin.style.top = yPct + '%';
+        pin.style.display = 'block';
+        document.getElementById('mapCoordLbl').textContent = 'X: ' + xPct + '%  Y: ' + yPct + '%';
+        var dist = Math.hypot(xPct - Number(puzzle.targetX), yPct - Number(puzzle.targetY));
+        var fb = document.getElementById('mapFeedback');
+        if (dist <= (Number(puzzle.tolerance) || 10)) {
+          if (global.MRTimer) global.MRTimer.playSound('win');
+          fb.style.color = '#86efac';
+          fb.textContent = '✓ ' + (puzzle.rewardText || 'Target Verified!');
+        } else {
+          if (global.MRTimer) global.MRTimer.playSound('key');
+          fb.style.color = '#ff8e93';
+          fb.textContent = 'No match at (' + xPct + ', ' + yPct + ') — keep searching!';
+        }
+      });
+    });
+  }
+
+  /* ==========================================================================
+   * 8. SAFE-CRACKER ROTARY / TILT DIAL
+   * ========================================================================== */
+  function openSafeTool() {
+    var html =
+      '<div style="display:flex;flex-direction:column;align-items:center;gap:14px;padding:10px;">' +
+        '<div style="font-size:0.88rem;color:var(--muted);">Drag the dial (or tilt the tablet) and listen for the mechanical clicks.</div>' +
+        '<div id="safeDial" style="width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,#2a2a35 0%,#121216 70%);border:6px solid #444;display:flex;align-items:center;justify-content:center;font-family:\'Bricolage Grotesque\',sans-serif;font-size:3rem;font-weight:800;color:#fff;box-shadow:0 12px 30px rgba(0,0,0,0.6);">0</div>' +
+        '<input id="safeSlider" type="range" min="0" max="59" value="0" style="width:100%;max-width:420px;accent-color:#c81e25;" />' +
+        '<div id="safeStatus" style="font-size:0.9rem;color:#fde047;">Current Dial Position: 0</div>' +
+      '</div>';
+
+    function onTilt(e) {
+      if (e.gamma === null || e.gamma === undefined) return;
+      var sl = document.getElementById('safeSlider');
+      if (!sl) return;
+      var val = Math.max(0, Math.min(59, Math.round(((e.gamma + 45) / 90) * 59)));
+      if (Number(sl.value) !== val) {
+        sl.value = val;
+        updateDial(val);
+      }
+    }
+    function updateDial(v) {
+      var d = document.getElementById('safeDial');
+      if (d) { d.textContent = String(v); d.style.transform = 'rotate(' + (v * 6) + 'deg)'; }
+      var st = document.getElementById('safeStatus');
+      if (st) st.textContent = 'Current Dial Position: ' + v;
+      if (global.MRTimer) global.MRTimer.playSound('key');
+    }
+
+    openToolShell('🧭 Safe-Cracker Dial', html, function () {
+      var sl = document.getElementById('safeSlider');
+      sl.addEventListener('input', function () { updateDial(Number(sl.value)); });
+      global.addEventListener('deviceorientation', onTilt);
+    }, function () {
+      global.removeEventListener('deviceorientation', onTilt);
+    });
+  }
+
+  /* ==========================================================================
+   * FORCE APP UPDATE (Clears SW + Shell Cache, Preserves Store & Room!)
+   * ========================================================================== */
+  async function forceAppUpdate() {
+    try {
+      if ('serviceWorker' in navigator) {
+        var regs = await navigator.serviceWorker.getRegistrations();
+        for (var i = 0; i < regs.length; i++) await regs[i].unregister();
+      }
+      if ('caches' in global) {
+        var keys = await caches.keys();
+        for (var k = 0; k < keys.length; k++) {
+          if (keys[k].indexOf('mr-timer-shell') === 0) await caches.delete(keys[k]);
+        }
+      }
+    } catch (e) {}
+    var base = global.location.href.split('?')[0];
+    global.location.replace(base + '?v=' + Date.now());
+  }
+
+  global.MRTools = {
+    startQrScan: startQrScan,
+    stopQrScan: stopQrScan,
+    closeToolShell: closeToolShell,
+    openRadioTool: openRadioTool,
+    openTerminalTool: openTerminalTool,
+    openCipherTool: openCipherTool,
+    openCctvTool: openCctvTool,
+    openAudioLabTool: openAudioLabTool,
+    openMapTool: openMapTool,
+    openSafeTool: openSafeTool,
+    forceAppUpdate: forceAppUpdate
+  };
+})(window);

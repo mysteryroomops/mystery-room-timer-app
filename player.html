@@ -14,6 +14,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="./config.js"></script>
   <script src="./shared.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <script src="./tools.js"></script>
   <style>
     :root {
       --bg: #0f0f11;
@@ -240,19 +242,53 @@
     .alpha-key.wide { flex: 1.6; font-size: clamp(0.7rem, 1.5vh, 0.82rem); }
     .alpha-key.submit { flex: 2; background: var(--crimson); border-color: var(--crimson); font-weight: 700; }
 
-    /* Room Tools Overlay Cards */
-    .tools-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+    /* Room Tools App-Icon Launcher Grid (No Descriptions — Pure Discovery!) */
+    .tools-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 12px; }
     .tool-tile {
-      background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px;
-      padding: 20px 16px; color: #fff; text-align: left; cursor: pointer;
-      display: flex; flex-direction: column; gap: 8px;
-      transition: border-color 0.15s ease, transform 0.1s ease;
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 16px;
+      padding: 20px 12px; color: #fff; text-align: center; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+      transition: border-color 0.15s ease, transform 0.1s ease, background 0.15s ease;
     }
-    .tool-tile:hover { border-color: var(--crimson); }
-    .tool-tile:active { transform: scale(0.97); }
-    .tool-tile-icon { font-size: 2rem; line-height: 1; }
-    .tool-tile-name { font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.15rem; font-weight: 700; }
-    .tool-tile-desc { font-size: 0.82rem; color: var(--muted); line-height: 1.4; }
+    .tool-tile:hover { border-color: var(--crimson); background: #292024; }
+    .tool-tile:active { transform: scale(0.95); }
+    .tool-tile-icon { font-size: 2.3rem; line-height: 1; }
+    .tool-tile-name { font-family: 'Bricolage Grotesque', sans-serif; font-size: 1rem; font-weight: 700; }
+
+    /* Authentic Smartphone Messages UI */
+    .phone-status-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.72rem; font-weight: 600; color: var(--muted);
+      padding: 6px 14px; background: #0c0c10; border: 1px solid var(--border); border-radius: 10px;
+    }
+    .phone-to-bar {
+      display: flex; align-items: center; gap: 10px;
+      background: #101016; border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 14px; cursor: pointer;
+    }
+    .phone-to-bar:hover { border-color: rgba(255,255,255,0.3); }
+    .phone-to-label { font-size: 0.85rem; color: var(--muted); font-weight: 600; flex-shrink: 0; }
+    .phone-to-value { font-size: 0.95rem; font-weight: 600; color: #fff; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .phone-to-value.empty { color: #636374; font-weight: 400; }
+    .phone-compose-bar {
+      display: flex; align-items: center; gap: 10px;
+      background: #101016; border: 1px solid var(--border); border-radius: 999px;
+      padding: 6px 6px 6px 16px;
+    }
+    .phone-compose-input {
+      flex: 1; font-size: 0.92rem; color: #fff; cursor: pointer;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 6px 0;
+    }
+    .phone-compose-input.empty { color: #636374; }
+    .phone-send-circle {
+      width: 40px; height: 40px; border-radius: 50%; border: none;
+      background: #2563eb; color: #fff; font-size: 1.15rem; font-weight: 800;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .phone-send-circle:active { transform: scale(0.94); }
+    .sms-bubble { max-width: 78%; padding: 10px 14px; border-radius: 18px; font-size: 0.92rem; line-height: 1.4; }
+    .sms-bubble.sent { align-self: flex-end; background: #2563eb; color: #fff; border-bottom-right-radius: 4px; }
+    .sms-bubble.recv { align-self: flex-start; background: #272732; color: #fff; border-bottom-left-radius: 4px; }
 
     /* Bottom Action Dock */
     .dock {
@@ -573,21 +609,60 @@
         <div class="tools-grid">
           <button class="tool-tile" onclick="launchToolFromDrawer('NOTEPAD')">
             <span class="tool-tile-icon">📝</span>
-            <span class="tool-tile-name">Session Notepad</span>
-            <span class="tool-tile-desc">Draw symbols or type codes — wipes clean automatically after your game.</span>
+            <span class="tool-tile-name">Notepad</span>
           </button>
           <button id="phoneToolTile" class="tool-tile" style="display:none;" onclick="launchToolFromDrawer('PHONE')">
             <span class="tool-tile-icon">📱</span>
-            <span class="tool-tile-name">Secure Phone</span>
-            <span class="tool-tile-desc">Text in-game contacts or phone numbers you discover in the room.</span>
+            <span class="tool-tile-name">Messages</span>
           </button>
           <button id="cameraToolTile" class="tool-tile" style="display:none;" onclick="launchToolFromDrawer('CAMERA')">
             <span class="tool-tile-icon">📷</span>
-            <span class="tool-tile-name">Decoder Camera</span>
-            <span class="tool-tile-desc">Inspect props with Red, Green, or Blue forensic decoder lenses.</span>
+            <span class="tool-tile-name">Camera</span>
+          </button>
+          <button id="radioToolTile" class="tool-tile" style="display:none;" onclick="launchToolFromDrawer('RADIO')">
+            <span class="tool-tile-icon">📻</span>
+            <span class="tool-tile-name">Radio</span>
+          </button>
+          <button id="terminalToolTile" class="tool-tile" style="display:none;" onclick="launchToolFromDrawer('TERMINAL')">
+            <span class="tool-tile-icon">💻</span>
+            <span class="tool-tile-name">Terminal</span>
+          </button>
+          <button id="cipherToolTile" class="tool-tile" style="display:none;" onclick="launchToolFromDrawer('CIPHER')">
+            <span class="tool-tile-icon">🔐</span>
+            <span class="tool-tile-name">Cipher</span>
+          </button>
+          <button id="cctvToolTile" class="tool-tile" style="display:none;" onclick="launchToolFromDrawer('CCTV')">
+            <span class="tool-tile-icon">📹</span>
+            <span class="tool-tile-name">CCTV</span>
+          </button>
+          <button id="audioLabToolTile" class="tool-tile" style="display:none;" onclick="launchToolFromDrawer('AUDIO_LAB')">
+            <span class="tool-tile-icon">🔊</span>
+            <span class="tool-tile-name">Audio Lab</span>
+          </button>
+          <button id="mapToolTile" class="tool-tile" style="display:none;" onclick="launchToolFromDrawer('MAP')">
+            <span class="tool-tile-icon">🗺️</span>
+            <span class="tool-tile-name">Blueprint</span>
+          </button>
+          <button id="safeToolTile" class="tool-tile" style="display:none;" onclick="launchToolFromDrawer('SAFE')">
+            <span class="tool-tile-icon">🧭</span>
+            <span class="tool-tile-name">Safe Dial</span>
           </button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Generic Mini-App Shell Modal (Powered by tools.js) -->
+  <div id="genericToolModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <div class="modal-title">
+          <span id="genericToolTitle">Tool</span>
+          <span class="mini-clock js-mini-clock">60:00</span>
+        </div>
+        <button class="close-btn" onclick="MRTools.closeToolShell()">Back to Timer</button>
+      </div>
+      <div class="modal-body" id="genericToolBody"></div>
     </div>
   </div>
 
@@ -692,27 +767,38 @@
     </div>
   </div>
 
-  <!-- Modal 4: Fake Phone / Texting Mini-App -->
+  <!-- Modal 4: Authentic Smartphone Messages Mini-App -->
   <div id="phoneModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-head">
         <div class="modal-title">
-          <span>📱 Secure Messages</span>
+          <span>📱 Messages</span>
           <span class="mini-clock js-mini-clock">60:00</span>
         </div>
         <button class="close-btn" onclick="closeModal('phoneModal')">Back to Timer</button>
       </div>
-      <div class="modal-body">
+      <div class="modal-body" style="gap:10px;">
+        <div class="phone-status-bar">
+          <span>📶 5G &nbsp;•&nbsp; Secure Carrier</span>
+          <span>Messages</span>
+          <span>🔋 94%</span>
+        </div>
         <div class="phone-layout">
           <div class="phone-sidebar">
-            <button class="btn-sm crimson" style="width:100%;padding:10px;" onclick="openNewPhoneNumberKb()">+ Text New Number</button>
+            <button class="btn-sm crimson" style="width:100%;padding:10px;" onclick="startNewPhoneDraft()">✎ New Message</button>
             <div id="phoneContactsList" style="display:flex;flex-direction:column;gap:8px;margin-top:6px;"></div>
           </div>
           <div class="phone-main">
-            <div id="phoneThreadHeader" style="font-weight:700;font-size:1rem;">Select or enter a phone number</div>
+            <div class="phone-to-bar" onclick="openPhoneToKb()">
+              <span class="phone-to-label">To:</span>
+              <span id="phoneToValue" class="phone-to-value empty">Tap to enter phone number...</span>
+            </div>
             <div id="phoneMessagesList" class="chat-list"></div>
-            <div id="phoneTypingPill" class="typing-pill">Contact is typing...</div>
-            <button id="phoneComposeBtn" class="dock-btn primary" style="justify-content:center;display:none;" onclick="openPhoneMessageKb()">⌨️ Write Text Message</button>
+            <div id="phoneTypingPill" class="typing-pill">••• typing</div>
+            <div class="phone-compose-bar">
+              <div id="phoneBodyPreview" class="phone-compose-input empty" onclick="openPhoneBodyKb()">Text Message...</div>
+              <button class="phone-send-circle" title="Send" onclick="sendDraftPhoneMessage()">↑</button>
+            </div>
           </div>
         </div>
       </div>
@@ -772,10 +858,11 @@
           <button class="tab-pill" id="lensBtnRedBW" onclick="setCameraLens('RED_BW')">◐ Red High-Contrast</button>
           <button class="tab-pill" id="lensBtnGreen" onclick="setCameraLens('GREEN_BW')">🟢 Green Lens</button>
           <button class="tab-pill" id="lensBtnBlue" onclick="setCameraLens('BLUE_BW')">🔵 Blue Lens</button>
+          <button class="tab-pill" id="lensBtnQr" onclick="setCameraLens('QR')">📱 QR Scan</button>
           <button class="tab-pill" id="camTorchBtn" style="display:none;" onclick="toggleCameraTorch()">🔦 Light</button>
         </div>
         <video id="cameraPreview" autoplay playsinline style="width:100%;flex:1;min-height:260px;max-height:460px;border-radius:14px;background:#000;object-fit:cover;"></video>
-        <p id="cameraStatus" style="color:var(--muted);font-size:0.85rem;">Point camera at a hidden color-code puzzle and select a Decoder Lens above.</p>
+        <p id="cameraStatus" style="color:var(--muted);font-size:0.85rem;">Point camera at a hidden color-code puzzle and select a Decoder Lens or QR Scan above.</p>
       </div>
     </div>
   </div>
@@ -807,6 +894,7 @@
           <button class="btn-sm" style="flex:1;padding:12px;" onclick="refreshConfigFromSheet()">↻ Refresh Sheet Config</button>
           <button class="btn-sm" style="flex:1;padding:12px;" onclick="cacheCurrentRoomVideos()">⬇ Cache Room Videos</button>
         </div>
+        <button class="btn-sm" style="width:100%;padding:11px;border-color:rgba(200,30,37,0.55);color:#ff9ba0;" onclick="MRTools.forceAppUpdate()">⚡ Force App Update (Pull Latest GitHub Code)</button>
         <p id="adminStatusMsg" style="font-size:0.84rem;color:#86efac;min-height:18px;"></p>
       </div>
     </div>
@@ -951,11 +1039,20 @@
       }
 
       // Conditional Room Tools tiles from Sheet
-      var hasPhone = (CURRENT_ROOM.enabledMiniApps || []).indexOf('PHONE') >= 0;
-      var phoneTile = document.getElementById('phoneToolTile');
-      var camTile = document.getElementById('cameraToolTile');
-      if (phoneTile) phoneTile.style.display = hasPhone ? 'flex' : 'none';
-      if (camTile) camTile.style.display = CURRENT_ROOM.enableCamera ? 'flex' : 'none';
+      var apps = CURRENT_ROOM.enabledMiniApps || [];
+      function toggleTile(id, show) {
+        var el = document.getElementById(id);
+        if (el) el.style.display = show ? 'flex' : 'none';
+      }
+      toggleTile('phoneToolTile', apps.indexOf('PHONE') >= 0);
+      toggleTile('cameraToolTile', Boolean(CURRENT_ROOM.enableCamera));
+      toggleTile('radioToolTile', apps.indexOf('RADIO') >= 0);
+      toggleTile('terminalToolTile', apps.indexOf('TERMINAL') >= 0);
+      toggleTile('cipherToolTile', apps.indexOf('CIPHER') >= 0);
+      toggleTile('cctvToolTile', apps.indexOf('CCTV') >= 0);
+      toggleTile('audioLabToolTile', apps.indexOf('AUDIO_LAB') >= 0);
+      toggleTile('mapToolTile', apps.indexOf('MAP') >= 0);
+      toggleTile('safeToolTile', apps.indexOf('SAFE') >= 0);
 
       renderCodeKeypad();
       renderPlayerQuickChats();
@@ -969,6 +1066,13 @@
       if (tool === 'NOTEPAD') openNotepadModal();
       else if (tool === 'PHONE') openPhoneModal();
       else if (tool === 'CAMERA') openCameraModal();
+      else if (tool === 'RADIO') MRTools.openRadioTool();
+      else if (tool === 'TERMINAL') MRTools.openTerminalTool();
+      else if (tool === 'CIPHER') MRTools.openCipherTool();
+      else if (tool === 'CCTV') MRTools.openCctvTool();
+      else if (tool === 'AUDIO_LAB') MRTools.openAudioLabTool();
+      else if (tool === 'MAP') MRTools.openMapTool();
+      else if (tool === 'SAFE') MRTools.openSafeTool();
     }
 
     function subscribeActiveRoom() {
@@ -1595,11 +1699,21 @@
     }
 
     /* =========================================================================
-     * FAKE PHONE / TEXTING MINI-APP (Auto-Reply from Sheet + Live GM Override)
+     * SMARTPHONE MESSAGES MINI-APP (To: + Body + Auto-Reply + Live GM Override)
      * ========================================================================= */
+    var PHONE_DRAFT_TO = '';
+    var PHONE_DRAFT_BODY = '';
+
     function openPhoneModal() {
       renderPhoneUi();
       document.getElementById('phoneModal').classList.add('open');
+    }
+    function startNewPhoneDraft() {
+      ACTIVE_PHONE_NUM = '';
+      PHONE_DRAFT_TO = '';
+      PHONE_DRAFT_BODY = '';
+      renderPhoneUi();
+      openPhoneToKb();
     }
     function renderPhoneUi() {
       var threads = (ROOM_STATE && ROOM_STATE.phoneThreads) || {};
@@ -1607,46 +1721,65 @@
       var listEl = document.getElementById('phoneContactsList');
 
       if (!keys.length) {
-        listEl.innerHTML = '<p style="color:var(--muted);font-size:0.82rem;padding:8px;">No messages yet. Tap "+ Text New Number" to message a phone number you found in the room.</p>';
+        listEl.innerHTML = '<p style="color:var(--muted);font-size:0.8rem;padding:8px;">No conversations yet.</p>';
       } else {
-        if (!ACTIVE_PHONE_NUM || !threads[ACTIVE_PHONE_NUM]) ACTIVE_PHONE_NUM = keys[0];
         listEl.innerHTML = keys.map(function (num) {
           var th = threads[num];
           var cls = num === ACTIVE_PHONE_NUM ? 'phone-contact active' : 'phone-contact';
           return '<button class="' + cls + '" onclick="selectPhoneThread(\'' + num + '\')">' +
-            '<div style="font-weight:700;font-size:0.9rem;">' + MRTimer.escapeHtml(th.contactName || th.displayNumber) + '</div>' +
-            '<div style="font-size:0.78rem;color:var(--muted);">' + MRTimer.escapeHtml(th.displayNumber || num) + '</div></button>';
+            '<div style="font-weight:700;font-size:0.88rem;">' + MRTimer.escapeHtml(th.contactName || th.displayNumber) + '</div>' +
+            '<div style="font-size:0.75rem;color:var(--muted);">' + MRTimer.escapeHtml(th.displayNumber || num) + '</div></button>';
         }).join('');
       }
 
+      var toEl = document.getElementById('phoneToValue');
+      var bodyEl = document.getElementById('phoneBodyPreview');
       var msgEl = document.getElementById('phoneMessagesList');
-      var headerEl = document.getElementById('phoneThreadHeader');
-      var composeBtn = document.getElementById('phoneComposeBtn');
 
       if (ACTIVE_PHONE_NUM && threads[ACTIVE_PHONE_NUM]) {
         var active = threads[ACTIVE_PHONE_NUM];
-        headerEl.textContent = (active.contactName || 'Unknown') + ' (' + (active.displayNumber || ACTIVE_PHONE_NUM) + ')';
-        composeBtn.style.display = 'inline-flex';
+        var label = active.contactName && active.contactName !== 'Unknown Number'
+          ? active.contactName + ' (' + (active.displayNumber || ACTIVE_PHONE_NUM) + ')'
+          : (active.displayNumber || ACTIVE_PHONE_NUM);
+        toEl.textContent = label;
+        toEl.classList.remove('empty');
         var msgs = active.messages || [];
-        msgEl.innerHTML = msgs.map(function (m) {
-          var cls = m.sender === 'PLAYER' ? 'player' : 'master';
-          return '<div class="chat-bubble ' + cls + '">' + MRTimer.escapeHtml(m.text) + '</div>';
-        }).join('');
+        msgEl.innerHTML = msgs.length
+          ? msgs.map(function (m) {
+              var cls = m.sender === 'PLAYER' ? 'sent' : 'recv';
+              return '<div class="sms-bubble ' + cls + '">' + MRTimer.escapeHtml(m.text) + '</div>';
+            }).join('')
+          : '<p style="color:var(--muted);font-size:0.84rem;margin:auto;">New message to ' + MRTimer.escapeHtml(label) + '</p>';
         msgEl.scrollTop = msgEl.scrollHeight;
+      } else if (PHONE_DRAFT_TO) {
+        toEl.textContent = PHONE_DRAFT_TO;
+        toEl.classList.remove('empty');
+        msgEl.innerHTML = '<p style="color:var(--muted);font-size:0.84rem;margin:auto;">Ready to send to ' + MRTimer.escapeHtml(PHONE_DRAFT_TO) + '</p>';
       } else {
-        headerEl.textContent = 'Enter an in-game phone number to start texting';
-        composeBtn.style.display = 'none';
-        msgEl.innerHTML = '';
+        toEl.textContent = 'Tap to enter phone number...';
+        toEl.classList.add('empty');
+        msgEl.innerHTML = '<p style="color:var(--muted);font-size:0.84rem;margin:auto;">Enter a number in the "To:" field above, then type your message below.</p>';
+      }
+
+      if (PHONE_DRAFT_BODY) {
+        bodyEl.textContent = PHONE_DRAFT_BODY;
+        bodyEl.classList.remove('empty');
+      } else {
+        bodyEl.textContent = 'Text Message...';
+        bodyEl.classList.add('empty');
       }
     }
     function selectPhoneThread(num) {
       ACTIVE_PHONE_NUM = num;
+      PHONE_DRAFT_TO = num;
       renderPhoneUi();
     }
-    function openNewPhoneNumberKb() {
-      openInAppKb('Enter phone number (e.g., 555-0194)...', '', function (numVal) {
+    function openPhoneToKb() {
+      var initVal = ACTIVE_PHONE_NUM || PHONE_DRAFT_TO || '';
+      openInAppKb('To: Enter phone number...', initVal, function (numVal) {
         var norm = MRTimer.normalizePhone(numVal);
         if (!norm) return;
+        PHONE_DRAFT_TO = numVal.trim();
         ACTIVE_PHONE_NUM = norm;
         var threads = Object.assign({}, (ROOM_STATE && ROOM_STATE.phoneThreads) || {});
         if (!threads[norm]) {
@@ -1656,37 +1789,51 @@
             contactName: (match && match.contactName) || 'Unknown Number',
             messages: []
           };
+          handleRoomStateUpdate(Object.assign({}, ROOM_STATE, { phoneThreads: threads }));
           MRTimer.updateRoomFields(CURRENT_STORE.storeId, CURRENT_ROOM.roomId, { phoneThreads: threads });
         }
         renderPhoneUi();
-        openPhoneMessageKb();
-      }, 'Next', true);
+      }, 'Set Number', true);
     }
-    function openPhoneMessageKb() {
-      if (!ACTIVE_PHONE_NUM) return;
-      openInAppKb('Type your text message...', '', async function (txt) {
-        if (!txt.trim()) return;
-        var num = ACTIVE_PHONE_NUM;
-        var threads = JSON.parse(JSON.stringify((ROOM_STATE && ROOM_STATE.phoneThreads) || {}));
-        if (!threads[num]) threads[num] = { displayNumber: num, contactName: 'Unknown', messages: [] };
-        threads[num].messages.push({ sender: 'PLAYER', text: txt.trim(), tsMs: Date.now() });
-        await MRTimer.updateRoomFields(CURRENT_STORE.storeId, CURRENT_ROOM.roomId, { phoneThreads: threads });
+    function openPhoneBodyKb() {
+      if (!ACTIVE_PHONE_NUM && !PHONE_DRAFT_TO) {
+        openPhoneToKb();
+        return;
+      }
+      openInAppKb('Text Message...', PHONE_DRAFT_BODY, function (txt) {
+        PHONE_DRAFT_BODY = (txt || '').trim();
+        renderPhoneUi();
+        if (PHONE_DRAFT_BODY) sendDraftPhoneMessage();
+      }, 'Send ↑');
+    }
+    async function sendDraftPhoneMessage() {
+      var norm = ACTIVE_PHONE_NUM || MRTimer.normalizePhone(PHONE_DRAFT_TO);
+      if (!norm) { openPhoneToKb(); return; }
+      if (!PHONE_DRAFT_BODY) { openPhoneBodyKb(); return; }
 
-        // Check Sheet auto-reply script
-        var auto = MRTimer.findPhoneAutoReply(MASTER_CONFIG.phoneScripts, CURRENT_ROOM.roomId, num, txt.trim());
-        var pill = document.getElementById('phoneTypingPill');
-        pill.classList.add('show');
-        setTimeout(async function () {
-          pill.classList.remove('show');
-          var latest = JSON.parse(JSON.stringify((ROOM_STATE && ROOM_STATE.phoneThreads) || threads));
-          if (!latest[num]) return;
-          var reply = auto ? auto.replyText : 'No response from this number. Double-check the number you found in the room.';
-          if (auto && auto.contactName) latest[num].contactName = auto.contactName;
-          latest[num].messages.push({ sender: 'CONTACT', text: reply, tsMs: Date.now() });
-          MRTimer.playSound('chat');
-          await MRTimer.updateRoomFields(CURRENT_STORE.storeId, CURRENT_ROOM.roomId, { phoneThreads: latest });
-        }, 1600);
-      }, 'Send Text');
+      var msgText = PHONE_DRAFT_BODY;
+      PHONE_DRAFT_BODY = '';
+      var threads = JSON.parse(JSON.stringify((ROOM_STATE && ROOM_STATE.phoneThreads) || {}));
+      if (!threads[norm]) threads[norm] = { displayNumber: PHONE_DRAFT_TO || norm, contactName: 'Unknown Number', messages: [] };
+      threads[norm].messages.push({ sender: 'PLAYER', text: msgText, tsMs: Date.now() });
+      handleRoomStateUpdate(Object.assign({}, ROOM_STATE, { phoneThreads: threads }));
+      await MRTimer.updateRoomFields(CURRENT_STORE.storeId, CURRENT_ROOM.roomId, { phoneThreads: threads });
+
+      // Check Sheet auto-reply script
+      var auto = MRTimer.findPhoneAutoReply(MASTER_CONFIG.phoneScripts, CURRENT_ROOM.roomId, norm, msgText);
+      var pill = document.getElementById('phoneTypingPill');
+      pill.classList.add('show');
+      setTimeout(async function () {
+        pill.classList.remove('show');
+        var latest = JSON.parse(JSON.stringify((ROOM_STATE && ROOM_STATE.phoneThreads) || threads));
+        if (!latest[norm]) return;
+        var reply = auto ? auto.replyText : 'Message not delivered. Check the number and try again.';
+        if (auto && auto.contactName) latest[norm].contactName = auto.contactName;
+        latest[norm].messages.push({ sender: 'CONTACT', text: reply, tsMs: Date.now() });
+        MRTimer.playSound('chat');
+        handleRoomStateUpdate(Object.assign({}, ROOM_STATE, { phoneThreads: latest }));
+        await MRTimer.updateRoomFields(CURRENT_STORE.storeId, CURRENT_ROOM.roomId, { phoneThreads: latest });
+      }, 1600);
     }
 
     /* =========================================================================
@@ -1696,13 +1843,15 @@
     var CAM_TORCH_ON = false;
 
     function setCameraLens(mode) {
+      if (window.MRTools) MRTools.stopQrScan();
       var vid = document.getElementById('cameraPreview');
       var map = {
         NORMAL: 'none',
         RED_TINT: 'url(#lensRedTint)',
         RED_BW: 'url(#lensRedBW)',
         GREEN_BW: 'url(#lensGreenBW)',
-        BLUE_BW: 'url(#lensBlueBW)'
+        BLUE_BW: 'url(#lensBlueBW)',
+        QR: 'none'
       };
       vid.style.filter = map[mode] || 'none';
       vid.style.webkitFilter = map[mode] || 'none';
@@ -1712,12 +1861,17 @@
         RED_TINT: 'lensBtnRedTint',
         RED_BW: 'lensBtnRedBW',
         GREEN_BW: 'lensBtnGreen',
-        BLUE_BW: 'lensBtnBlue'
+        BLUE_BW: 'lensBtnBlue',
+        QR: 'lensBtnQr'
       };
       Object.keys(ids).forEach(function (k) {
         var el = document.getElementById(ids[k]);
         if (el) el.classList.toggle('active', k === mode);
       });
+
+      if (mode === 'QR' && window.MRTools) {
+        MRTools.startQrScan();
+      }
     }
 
     async function toggleCameraTorch() {
@@ -1756,6 +1910,7 @@
       }
     }
     function closeCameraModal() {
+      if (window.MRTools) MRTools.stopQrScan();
       if (CAM_STREAM) {
         CAM_STREAM.getTracks().forEach(function (t) { t.stop(); });
         CAM_STREAM = null;

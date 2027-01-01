@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'mr-timer-shell-v7';
+const SHELL_CACHE = 'mr-timer-shell-v9';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const SHELL_ASSETS = [
   './master.html',
   './config.js',
   './shared.js',
+  './tools.js',
   './manifest-player.json',
   './manifest-master.json'
 ];

@@ -650,7 +650,7 @@
 
     if (!missingTexts.length) return results;
 
-    var cfg = getConfigObj();
+    var cfg = global.MR_TIMER_CONFIG || {};
     var url = (cfg.APPS_SCRIPT_URL || '').trim();
     if (!url || url.indexOf('PASTE_YOUR_') >= 0) {
       for (var k = 0; k < missingIdx.length; k++) results[missingIdx[k]] = missingTexts[k];

@@ -1488,9 +1488,13 @@
       }
 
       grid.innerHTML = filtered.map(function (item) {
-        var isMedia = item.clueType === 'VIDEO_CLUE' || item.clueType === 'AUDIO_CLUE';
-        var tagCls = isMedia ? 'clue-tag media' : 'clue-tag';
-        var tagLbl = isMedia ? (item.clueType === 'VIDEO_CLUE' ? 'Evidence Video' : 'Audio Clue') : ('Hint • ' + item.code);
+        var isEvidence = item.countAsHint === false || item.clueType === 'VIDEO_CLUE' || item.clueType === 'AUDIO_CLUE' || item.clueType === 'IMAGE_CLUE' || item.clueType === 'EVIDENCE_IMAGE';
+        var tagCls = isEvidence ? 'clue-tag media' : 'clue-tag';
+        var tagLbl = 'Hint • ' + item.code;
+        if (item.clueType === 'VIDEO_CLUE') tagLbl = 'Evidence Video';
+        else if (item.clueType === 'AUDIO_CLUE') tagLbl = 'Audio Clue';
+        else if (item.clueType === 'IMAGE_CLUE' || item.clueType === 'EVIDENCE_IMAGE' || (isEvidence && item.mediaUrl)) tagLbl = 'Evidence Photo';
+        else if (isEvidence) tagLbl = 'Evidence';
         var nextBtn = '';
         if (item.nextHintCode) {
           var nextUnlocked = list.some(function (x) { return x.code === item.nextHintCode; });

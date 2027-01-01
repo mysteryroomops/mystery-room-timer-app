@@ -725,6 +725,7 @@
           <div class="a11y-label" data-i18n="a11y_language">Language / Translation</div>
           <div id="a11yLangRow" class="a11y-row"></div>
           <div id="a11yTranslateStatus" style="font-size:0.8rem;color:var(--muted);"></div>
+          <button type="button" class="a11y-btn" style="background:rgba(16,185,129,0.18);border-color:rgba(16,185,129,0.45);color:#6ee7b7;" onclick="closeModal('accessibilityModal'); openCameraModal('TRANSLATE');">📷 Snap & Translate Physical Clue</button>
         </div>
         <div class="a11y-section">
           <div class="a11y-label" data-i18n="a11y_color">Colorblind & Contrast Mode</div>
@@ -1001,10 +1002,19 @@
           <button class="tab-pill" id="lensBtnGreen" onclick="setCameraLens('GREEN_BW')">🟢 Green Lens</button>
           <button class="tab-pill" id="lensBtnBlue" onclick="setCameraLens('BLUE_BW')">🔵 Blue Lens</button>
           <button class="tab-pill" id="lensBtnQr" onclick="setCameraLens('QR')">📱 QR Scan</button>
+          <button class="tab-pill" id="lensBtnTranslate" onclick="setCameraLens('TRANSLATE')">🌐 Translate Text</button>
           <button class="tab-pill" id="camTorchBtn" style="display:none;" onclick="toggleCameraTorch()">🔦 Light</button>
         </div>
-        <video id="cameraPreview" autoplay playsinline style="width:100%;flex:1;min-height:260px;max-height:460px;border-radius:14px;background:#000;object-fit:cover;"></video>
-        <p id="cameraStatus" style="color:var(--muted);font-size:0.85rem;">Point camera at a hidden color-code puzzle and select a Decoder Lens or QR Scan above.</p>
+        <video id="cameraPreview" autoplay playsinline style="width:100%;flex:1;min-height:220px;max-height:420px;border-radius:14px;background:#000;object-fit:cover;"></video>
+        <div id="camTranslateBar" style="display:none;width:100%;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;">
+          <select id="camTranslateLang" class="form-select" style="width:auto;min-width:165px;padding:10px 14px;">
+            <option value="es">🇪🇸 Español (Spanish)</option>
+            <option value="he">🇮🇱 עברית (Hebrew)</option>
+          </select>
+          <button id="camSnapTranslateBtn" type="button" class="btn-sm crimson" style="padding:11px 22px;font-size:1rem;" onclick="MRTools.snapAndTranslateCamera()">📸 Snap & Translate</button>
+        </div>
+        <div id="camTranslateResult" style="display:none;width:100%;max-height:170px;overflow-y:auto;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.38);border-radius:12px;padding:12px 14px;"></div>
+        <p id="cameraStatus" style="color:var(--muted);font-size:0.85rem;">Point camera at a hidden color-code puzzle and select a Decoder Lens, QR Scan, or Translate Text above.</p>
       </div>
     </div>
   </div>
@@ -2266,7 +2276,8 @@
         RED_BW: 'url(#lensRedBW)',
         GREEN_BW: 'url(#lensGreenBW)',
         BLUE_BW: 'url(#lensBlueBW)',
-        QR: 'none'
+        QR: 'none',
+        TRANSLATE: 'none'
       };
       vid.style.filter = map[mode] || 'none';
       vid.style.webkitFilter = map[mode] || 'none';
@@ -2277,14 +2288,27 @@
         RED_BW: 'lensBtnRedBW',
         GREEN_BW: 'lensBtnGreen',
         BLUE_BW: 'lensBtnBlue',
-        QR: 'lensBtnQr'
+        QR: 'lensBtnQr',
+        TRANSLATE: 'lensBtnTranslate'
       };
       Object.keys(ids).forEach(function (k) {
         var el = document.getElementById(ids[k]);
         if (el) el.classList.toggle('active', k === mode);
       });
 
-      if (mode === 'QR' && window.MRTools) {
+      var trBar = document.getElementById('camTranslateBar');
+      var trRes = document.getElementById('camTranslateResult');
+      if (trBar) trBar.style.display = mode === 'TRANSLATE' ? 'flex' : 'none';
+      if (trRes && mode !== 'TRANSLATE') { trRes.style.display = 'none'; trRes.innerHTML = ''; }
+
+      if (mode === 'TRANSLATE') {
+        var sel = document.getElementById('camTranslateLang');
+        if (sel && window.CURRENT_LANG && window.CURRENT_LANG !== 'en') {
+          sel.value = window.CURRENT_LANG;
+        }
+        var status = document.getElementById('cameraStatus');
+        if (status) status.textContent = 'Point camera steadily at printed English text and tap 📸 Snap & Translate (turn on 🔦 Light in dim rooms).';
+      } else if (mode === 'QR' && window.MRTools) {
         MRTools.startQrScan();
       }
     }
@@ -2302,9 +2326,15 @@
       }
     }
 
-    async function openCameraModal() {
+    async function openCameraModal(initialMode) {
+      var mode = initialMode || 'NORMAL';
+      var showPuzzleLenses = Boolean(CURRENT_ROOM && CURRENT_ROOM.enableCamera);
+      ['lensBtnNormal', 'lensBtnRedTint', 'lensBtnRedBW', 'lensBtnGreen', 'lensBtnBlue', 'lensBtnQr'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.style.display = showPuzzleLenses ? 'inline-block' : 'none';
+      });
       document.getElementById('cameraModal').classList.add('open');
-      setCameraLens('NORMAL');
+      setCameraLens(mode);
       CAM_TORCH_ON = false;
       document.getElementById('camTorchBtn').style.display = 'none';
       document.getElementById('camTorchBtn').classList.remove('active');
@@ -2319,7 +2349,9 @@
             document.getElementById('camTorchBtn').style.display = 'inline-block';
           }
         }
-        status.textContent = 'Point camera at a hidden color-code puzzle and tap Red Lens or Red High-Contrast.';
+        if (mode !== 'TRANSLATE') {
+          status.textContent = 'Point camera at a hidden color-code puzzle and select a Decoder Lens, QR Scan, or Translate Text.';
+        }
       } catch (e) {
         status.textContent = 'Camera permission not granted or no camera available on this device.';
       }

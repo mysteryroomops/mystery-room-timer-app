@@ -1222,6 +1222,112 @@
   }
 
   /* ==========================================================================
+   * 12. CAMERA SNAP & TRANSLATE (Lazy-Loaded Tesseract.js OCR + Apps Script)
+   * ========================================================================== */
+  var _tesseractPromise = null;
+
+  function loadTesseract_() {
+    if (global.Tesseract) return Promise.resolve(global.Tesseract);
+    if (_tesseractPromise) return _tesseractPromise;
+    _tesseractPromise = new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+      s.onload = function () {
+        if (global.Tesseract) resolve(global.Tesseract);
+        else reject(new Error('Tesseract failed to initialize'));
+      };
+      s.onerror = function () {
+        _tesseractPromise = null;
+        reject(new Error('Could not load OCR engine (check Wi-Fi)'));
+      };
+      document.head.appendChild(s);
+    });
+    return _tesseractPromise;
+  }
+
+  async function snapAndTranslateCamera() {
+    var vid = document.getElementById('cameraPreview');
+    var status = document.getElementById('cameraStatus');
+    var resBox = document.getElementById('camTranslateResult');
+    var snapBtn = document.getElementById('camSnapTranslateBtn');
+    var langSel = document.getElementById('camTranslateLang');
+    var targetLang = (langSel && langSel.value) || (global.CURRENT_LANG && global.CURRENT_LANG !== 'en' ? global.CURRENT_LANG : 'es');
+
+    if (!vid || vid.readyState < 2 || !vid.videoWidth) {
+      if (status) status.textContent = 'Camera is still warming up — hold steady and tap Snap & Translate again.';
+      return;
+    }
+
+    if (snapBtn) { snapBtn.disabled = true; snapBtn.textContent = '⏳ Reading text...'; }
+    if (status) status.textContent = 'Reading text from photo... (Tip: turn on 🔦 Light if the room is dim)';
+    if (resBox) {
+      resBox.style.display = 'block';
+      resBox.innerHTML = '<div style="color:var(--muted);font-size:0.9rem;">⏳ Scanning printed text... this takes 3–5 seconds on first use.</div>';
+    }
+
+    try {
+      // Capture high-contrast grayscale frame for cleaner escape-room OCR
+      var w = Math.min(1280, vid.videoWidth);
+      var h = Math.round(vid.videoHeight * (w / vid.videoWidth));
+      var canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      var ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(vid, 0, 0, w, h);
+      var img = ctx.getImageData(0, 0, w, h);
+      var d = img.data;
+      for (var i = 0; i < d.length; i += 4) {
+        var gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        var boosted = Math.max(0, Math.min(255, (gray - 128) * 1.35 + 128));
+        d[i] = d[i + 1] = d[i + 2] = boosted;
+      }
+      ctx.putImageData(img, 0, 0);
+
+      var Tess = await loadTesseract_();
+      var ocr = await Tess.recognize(canvas, 'eng');
+      var rawText = String((ocr && ocr.data && ocr.data.text) || '').replace(/\n{3,}/g, '\n\n').trim();
+
+      if (!rawText || rawText.length < 2) {
+        if (resBox) {
+          resBox.innerHTML = '<div style="color:#fca5a5;font-weight:700;">No clear text detected.</div>' +
+            '<div style="color:var(--muted);font-size:0.84rem;margin-top:4px;">Hold the tablet closer, keep the text straight, and tap 🔦 Light if the room is dark.</div>';
+        }
+        if (status) status.textContent = 'No text detected — try holding closer or turning on 🔦 Light.';
+        return;
+      }
+
+      if (snapBtn) snapBtn.textContent = '🌐 Translating...';
+      if (status) status.textContent = 'Text detected! Translating...';
+
+      var translated = rawText;
+      if (global.MRTimer && global.MRTimer.translateTexts) {
+        var trArr = await global.MRTimer.translateTexts([rawText], targetLang, 'en');
+        if (trArr && trArr[0]) translated = trArr[0];
+      }
+
+      if (global.MRTimer) global.MRTimer.playSound('hint');
+      var isRtl = targetLang === 'he';
+      var langLabel = targetLang === 'he' ? '🇮🇱 עברית (Hebrew)' : (targetLang === 'es' ? '🇪🇸 Español (Spanish)' : targetLang.toUpperCase());
+
+      if (resBox) {
+        resBox.innerHTML =
+          '<div style="font-size:0.76rem;text-transform:uppercase;letter-spacing:0.08em;color:#6ee7b7;font-weight:800;margin-bottom:6px;">🌐 Translated — ' + global.MRTimer.escapeHtml(langLabel) + '</div>' +
+          '<div dir="' + (isRtl ? 'rtl' : 'ltr') + '" style="font-size:1.12rem;line-height:1.6;color:#ffffff;white-space:pre-line;font-weight:600;">' + global.MRTimer.escapeHtml(translated) + '</div>' +
+          '<div style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.12);font-size:0.78rem;color:var(--muted);white-space:pre-line;"><strong>Detected English:</strong> ' + global.MRTimer.escapeHtml(rawText) + '</div>';
+      }
+      if (status) status.textContent = 'Translation ready! Point at another clue and tap Snap & Translate anytime.';
+    } catch (e) {
+      if (resBox) {
+        resBox.innerHTML = '<div style="color:#fca5a5;font-weight:700;">Could not translate photo.</div>' +
+          '<div style="color:var(--muted);font-size:0.84rem;margin-top:4px;">' + global.MRTimer.escapeHtml(e.message || 'Please check Wi-Fi and try again.') + '</div>';
+      }
+      if (status) status.textContent = 'Translation error — check Wi-Fi and try again.';
+    } finally {
+      if (snapBtn) { snapBtn.disabled = false; snapBtn.textContent = '📸 Snap & Translate'; }
+    }
+  }
+
+  /* ==========================================================================
    * FORCE APP UPDATE (Clears SW + Shell Cache, Preserves Store & Room!)
    * ========================================================================== */
   async function forceAppUpdate() {
@@ -1255,6 +1361,7 @@
     openLockGuidesTool: openLockGuidesTool,
     openCalculatorTool: openCalculatorTool,
     openGlossaryTool: openGlossaryTool,
+    snapAndTranslateCamera: snapAndTranslateCamera,
     forceAppUpdate: forceAppUpdate
   };
 })(window);

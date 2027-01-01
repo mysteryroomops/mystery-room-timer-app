@@ -618,6 +618,68 @@
       .replace(/'/g, '&#39;');
   }
 
+  /* --------------------------------------------------------------------------
+   * 10. FREE ON-THE-FLY TRANSLATION (Apps Script LanguageApp.translate)
+   * -------------------------------------------------------------------------- */
+  var _translationCache = {};
+
+  async function translateTexts(texts, targetLang, sourceLang) {
+    var tgt = String(targetLang || 'en').trim().toLowerCase();
+    var src = String(sourceLang || '').trim().toLowerCase();
+    var list = Array.isArray(texts) ? texts : [texts];
+    if (!list.length || (tgt === 'en' && (!src || src === 'en'))) return list.slice();
+
+    var results = new Array(list.length);
+    var missingIdx = [];
+    var missingTexts = [];
+
+    for (var i = 0; i < list.length; i++) {
+      var raw = String(list[i] || '');
+      if (!raw.trim()) {
+        results[i] = raw;
+        continue;
+      }
+      var cKey = src + '|' + tgt + '|' + raw;
+      if (_translationCache[cKey] !== undefined) {
+        results[i] = _translationCache[cKey];
+      } else {
+        missingIdx.push(i);
+        missingTexts.push(raw);
+      }
+    }
+
+    if (!missingTexts.length) return results;
+
+    var cfg = getConfigObj();
+    var url = (cfg.APPS_SCRIPT_URL || '').trim();
+    if (!url || url.indexOf('PASTE_YOUR_') >= 0) {
+      for (var k = 0; k < missingIdx.length; k++) results[missingIdx[k]] = missingTexts[k];
+      return results;
+    }
+
+    try {
+      var resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'translate_batch', texts: missingTexts, target: tgt, source: src })
+      });
+      var data = await resp.json();
+      if (data && data.ok && Array.isArray(data.translations)) {
+        for (var j = 0; j < missingIdx.length; j++) {
+          var tr = data.translations[j] !== undefined ? String(data.translations[j]) : missingTexts[j];
+          results[missingIdx[j]] = tr;
+          _translationCache[src + '|' + tgt + '|' + missingTexts[j]] = tr;
+        }
+        return results;
+      }
+    } catch (e) {
+      console.warn('[MRTimer] Translation request failed, falling back to original text:', e);
+    }
+
+    for (var m = 0; m < missingIdx.length; m++) results[missingIdx[m]] = missingTexts[m];
+    return results;
+  }
+
   global.MRTimer = {
     loadMasterConfig: loadMasterConfig,
     initRealtime: initRealtime,
@@ -639,6 +701,7 @@
     flushPendingLogs: flushPendingLogs,
     normalizePhone: normalizePhone,
     findPhoneAutoReply: findPhoneAutoReply,
-    escapeHtml: escapeHtml
+    escapeHtml: escapeHtml,
+    translateTexts: translateTexts
   };
 })(window);

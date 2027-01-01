@@ -13,6 +13,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="./config.js"></script>
   <script src="./shared.js"></script>
+  <script src="./tools.js"></script>
   <style>
     :root {
       --bg: #0f0f11;
@@ -356,6 +357,7 @@
         <button class="ctrl-btn" onclick="closeStoreModal()">Cancel</button>
         <button class="ctrl-btn primary" onclick="saveMasterStore()">Save Store</button>
       </div>
+      <button class="ctrl-btn" style="width:100%;border-color:rgba(200,30,37,0.55);color:#ff9ba0;" onclick="MRTools.forceAppUpdate()">⚡ Force App Update (Pull Latest GitHub Code)</button>
     </div>
   </div>
 
@@ -696,7 +698,11 @@
         var cls = m.sender === 'MASTER' ? 'master' : 'player';
         var who = m.sender === 'MASTER' ? 'Game Master' : 'Players';
         var t = new Date(m.tsMs || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        return '<div class="chat-bubble ' + cls + '"><div>' + MRTimer.escapeHtml(m.text) + '</div><div class="chat-meta">' + who + ' • ' + t + '</div></div>';
+        var mainTxt = (m.sender === 'PLAYER' && m.textEn && m.textEn !== m.text) ? m.textEn : m.text;
+        var subHtml = (m.sender === 'PLAYER' && m.textEn && m.textEn !== m.text)
+          ? '<div style="font-size:0.76rem;color:var(--muted);margin-top:4px;font-style:italic;">Original (' + MRTimer.escapeHtml(String(m.lang || '').toUpperCase()) + '): ' + MRTimer.escapeHtml(m.text) + '</div>'
+          : '';
+        return '<div class="chat-bubble ' + cls + '"><div>' + MRTimer.escapeHtml(mainTxt) + '</div>' + subHtml + '<div class="chat-meta">' + who + ' • ' + t + '</div></div>';
       }).join('');
       el.scrollTop = el.scrollHeight;
     }

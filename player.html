@@ -514,6 +514,47 @@
       width: 100%; padding: 12px; border-radius: 10px;
       background: #101014; border: 1px solid var(--border); color: #fff; font-size: 1rem;
     }
+    /* Accessibility & Ambient Audio Styles */
+    .icon-btn.ambient-on { border-color: rgba(34, 197, 94, 0.55); background: rgba(34, 197, 94, 0.16); color: #86efac; }
+    body[data-color-mode="high-contrast"] {
+      --bg: #000000; --surface: #0b0b0b; --surface-2: #141414; --border: rgba(255,255,255,0.45);
+      --text: #ffffff; --muted: #e5e7eb; --crimson: #ffeb3b; --crimson-dark: #facc15;
+    }
+    body[data-color-mode="high-contrast"] .dock-btn.primary,
+    body[data-color-mode="high-contrast"] .inline-submit-btn,
+    body[data-color-mode="high-contrast"] .btn-sm.crimson,
+    body[data-color-mode="high-contrast"] .brand-pill { color: #000000 !important; }
+    body[data-color-mode="rg-safe"] {
+      --crimson: #0072b2; --crimson-dark: #005587;
+    }
+    body[data-color-mode="rg-safe"] .clue-tag { background: rgba(0, 114, 178, 0.28); color: #7dd3fc; }
+    body[data-color-mode="rg-safe"] .clue-tag.discovery { background: rgba(230, 159, 0, 0.28); color: #fde047; }
+    body[data-color-mode="by-safe"] {
+      --crimson: #d55e00; --crimson-dark: #a64600;
+    }
+    body[data-color-mode="by-safe"] .clue-tag.media { background: rgba(204, 121, 167, 0.28); color: #f5d0fe; }
+    body[data-color-mode="by-safe"] .clue-tag.discovery { background: rgba(0, 158, 115, 0.28); color: #5eead4; }
+    body[data-text-size="large"] { font-size: 116%; }
+    body[data-text-size="xlarge"] { font-size: 130%; }
+    body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after {
+      animation: none !important; transition: none !important;
+    }
+    .a11y-section { background: rgba(255,255,255,0.04); border: 1px solid var(--border); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .a11y-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 700; }
+    .a11y-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .a11y-btn {
+      flex: 1; min-width: 110px; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.06);
+      color: #fff; font-weight: 700; font-size: 0.9rem; cursor: pointer;
+    }
+    .a11y-btn.active { background: var(--crimson); border-color: var(--crimson); color: #fff; }
+    #visualAlertToast {
+      position: fixed; top: 76px; left: 50%; transform: translateX(-50%);
+      z-index: 9998; background: #fbbf24; color: #09090b; font-weight: 800;
+      padding: 12px 22px; border-radius: 999px; box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+      display: none; font-size: 1rem; pointer-events: none;
+    }
+    #visualAlertToast.show { display: block; }
   </style>
 </head>
 <body>
@@ -549,10 +590,14 @@
           <span id="syncDot" class="sync-dot"></span>
           <span id="syncText">Synced</span>
         </div>
-        <button id="soundToggleBtn" class="icon-btn" title="Toggle Sound" onclick="toggleSound()">🔊</button>
+        <button id="soundToggleBtn" class="icon-btn" title="Toggle Sound Effects" onclick="toggleSound()">🔊</button>
+        <button id="ambientToggleBtn" class="icon-btn" title="Toggle Ambient Room Music" onclick="toggleAmbientAudio()">🎵</button>
+        <button id="a11yBtn" class="icon-btn" title="Accessibility & Language Options" onclick="openAccessibilityModal()">⚙️</button>
         <button class="icon-btn" title="Admin Lock / Setup" onclick="openAdminPinModal()">🔒</button>
       </div>
     </header>
+    <audio id="ambientAudioEl" loop playsinline style="display:none;"></audio>
+    <div id="visualAlertToast"></div>
 
     <main class="stage">
       <!-- Left Column: Hero Timer -->
@@ -614,7 +659,15 @@
           </button>
           <button class="tool-tile" onclick="launchToolFromDrawer('LOCK_GUIDE')">
             <span class="tool-tile-icon">🔒</span>
-            <span class="tool-tile-name">Lock Guide</span>
+            <span class="tool-tile-name" data-i18n="tool_lock_guide">Lock Guide</span>
+          </button>
+          <button class="tool-tile" onclick="launchToolFromDrawer('CALCULATOR')">
+            <span class="tool-tile-icon">🧮</span>
+            <span class="tool-tile-name" data-i18n="tool_calculator">Calculator</span>
+          </button>
+          <button id="glossaryToolTile" class="tool-tile" style="display:none;" onclick="launchToolFromDrawer('GLOSSARY')">
+            <span class="tool-tile-icon">📖</span>
+            <span class="tool-tile-name" data-i18n="tool_glossary">Glossary</span>
           </button>
           <button id="phoneToolTile" class="tool-tile" style="display:none;" onclick="launchToolFromDrawer('PHONE')">
             <span class="tool-tile-icon">📱</span>
@@ -652,6 +705,50 @@
             <span class="tool-tile-icon">🧭</span>
             <span class="tool-tile-name">Safe Dial</span>
           </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Accessibility & Language Options Modal -->
+  <div id="accessibilityModal" class="modal-backdrop">
+    <div class="modal compact" style="max-width:680px;">
+      <div class="modal-head">
+        <div class="modal-title">
+          <span>⚙️ <span data-i18n="a11y_title">Accessibility & Language</span></span>
+          <span class="mini-clock js-mini-clock">60:00</span>
+        </div>
+        <button class="close-btn" onclick="closeModal('accessibilityModal')" data-i18n="back_to_timer">Back to Timer</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="a11y-section">
+          <div class="a11y-label" data-i18n="a11y_language">Language / Translation</div>
+          <div id="a11yLangRow" class="a11y-row"></div>
+          <div id="a11yTranslateStatus" style="font-size:0.8rem;color:var(--muted);"></div>
+        </div>
+        <div class="a11y-section">
+          <div class="a11y-label" data-i18n="a11y_color">Colorblind & Contrast Mode</div>
+          <div class="a11y-row">
+            <button type="button" class="a11y-btn active" data-cm="default" onclick="setColorMode('default')">Default</button>
+            <button type="button" class="a11y-btn" data-cm="high-contrast" onclick="setColorMode('high-contrast')">High Contrast</button>
+            <button type="button" class="a11y-btn" data-cm="rg-safe" onclick="setColorMode('rg-safe')">Red-Green Friendly</button>
+            <button type="button" class="a11y-btn" data-cm="by-safe" onclick="setColorMode('by-safe')">Blue-Yellow Friendly</button>
+          </div>
+        </div>
+        <div class="a11y-section">
+          <div class="a11y-label" data-i18n="a11y_text">Text Size</div>
+          <div class="a11y-row">
+            <button type="button" class="a11y-btn active" data-ts="normal" onclick="setTextSize('normal')">Normal</button>
+            <button type="button" class="a11y-btn" data-ts="large" onclick="setTextSize('large')">Large</button>
+            <button type="button" class="a11y-btn" data-ts="xlarge" onclick="setTextSize('xlarge')">Extra Large</button>
+          </div>
+        </div>
+        <div class="a11y-section">
+          <div class="a11y-label" data-i18n="a11y_comfort">Motion & Visual Sound Alerts</div>
+          <div class="a11y-row">
+            <button id="a11yMotionBtn" type="button" class="a11y-btn" onclick="toggleReduceMotion()">Reduce Motion: OFF</button>
+            <button id="a11yVisualBtn" type="button" class="a11y-btn" onclick="toggleVisualAlerts()">Visual Sound Alerts: OFF</button>
+          </div>
         </div>
       </div>
     </div>
@@ -1099,8 +1196,17 @@
       toggleTile('mapToolTile', apps.indexOf('MAP') >= 0);
       toggleTile('safeToolTile', apps.indexOf('SAFE') >= 0);
 
+      // Auto-show Glossary tile only if this room has at least 1 matching Glossary term
+      var ridLower = String(CURRENT_ROOM.roomId || '').trim().toLowerCase();
+      var hasGlossary = (MASTER_CONFIG.glossary || []).some(function (g) {
+        var rids = Array.isArray(g.roomIds) && g.roomIds.length ? g.roomIds : ['ALL'];
+        return rids.indexOf('ALL') !== -1 || rids.indexOf('all') !== -1 || (ridLower && rids.indexOf(ridLower) !== -1);
+      });
+      toggleTile('glossaryToolTile', hasGlossary);
+
       renderCodeKeypad();
       renderPlayerQuickChats();
+      if (window.syncAmbientAudio) window.syncAmbientAudio();
     }
 
     function openToolsModal() {
@@ -1110,6 +1216,8 @@
       closeModal('toolsModal');
       if (tool === 'NOTEPAD') openNotepadModal();
       else if (tool === 'LOCK_GUIDE') MRTools.openLockGuidesTool();
+      else if (tool === 'CALCULATOR') MRTools.openCalculatorTool();
+      else if (tool === 'GLOSSARY') MRTools.openGlossaryTool();
       else if (tool === 'PHONE') openPhoneModal();
       else if (tool === 'CAMERA') openCameraModal();
       else if (tool === 'RADIO') MRTools.openRadioTool();
@@ -1155,11 +1263,13 @@
           clearSessionNotepadStorage();
           closeAllModals();
           closeVideoOverlay();
+          if (window.resetAccessibilityDefaults) window.resetAccessibilityDefaults();
           if (state.status === 'STANDBY') {
             silentAutoSyncConfig();
           }
         }
         loadSessionNotepad();
+        if (window.syncAmbientAudio) window.syncAmbientAudio();
       }
 
       // Status transitions (trigger full-screen videos & sounds!)
@@ -1180,6 +1290,7 @@
         } else if (state.status === 'STANDBY') {
           closeVideoOverlay();
         }
+        if (window.syncAmbientAudio) window.syncAmbientAudio();
       }
 
       // New GM chat message alert
@@ -1280,6 +1391,7 @@
      * ========================================================================= */
     async function playRoomVideo(type, rawUrl, fallbackTitle) {
       ACTIVE_VIDEO_TYPE = type;
+      if (window.setAmbientDuck) window.setAmbientDuck(true);
       var overlay = document.getElementById('videoOverlay');
       var vid = document.getElementById('roomVideo');
       var fb = document.getElementById('videoFallback');
@@ -1333,6 +1445,7 @@
       vid.removeAttribute('src');
       vid.load();
       overlay.classList.remove('open');
+      if (window.setAmbientDuck) window.setAmbientDuck(false);
     }
 
     /* =========================================================================
@@ -1782,15 +1895,26 @@
         el.innerHTML = '<p style="color:var(--muted);text-align:center;margin:auto;">Tap a Quick Message below or write a custom message to reach your Game Master.</p>';
         return;
       }
+      var trFn = window.getTranslatedText || function (t) { return t; };
+      var untranslatedGm = [];
       el.innerHTML = msgs.map(function (m) {
         var cls = m.sender === 'PLAYER' ? 'player' : 'master';
         var who = m.sender === 'PLAYER' ? 'Your Team' : 'Game Master';
         var t = new Date(m.tsMs || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        var displayTxt = m.text;
+        if (m.sender === 'MASTER' && window.CURRENT_LANG && window.CURRENT_LANG !== 'en') {
+          var tr = trFn(m.text);
+          if (tr === m.text) untranslatedGm.push(m.text);
+          displayTxt = tr;
+        }
         return '<div class="chat-bubble ' + cls + '">' +
-          '<div>' + MRTimer.escapeHtml(m.text) + '</div>' +
+          '<div>' + MRTimer.escapeHtml(displayTxt) + '</div>' +
           '<div class="chat-meta">' + who + ' • ' + t + '</div></div>';
       }).join('');
       el.scrollTop = el.scrollHeight;
+      if (untranslatedGm.length && window.translateDynamicTexts) {
+        window.translateDynamicTexts(untranslatedGm, function () { renderChatList(); });
+      }
     }
     function sendPlayerQuickChat(idx) {
       var list = (MASTER_CONFIG.quickChats || []).filter(function (c) { return c.role === 'PLAYER'; });
@@ -1805,7 +1929,20 @@
       if (!ROOM_STATE) return;
       var msgs = (ROOM_STATE.chatMessages || []).slice();
       var now = Date.now();
-      msgs.push({ id: 'm_' + now, sender: 'PLAYER', text: text, tsMs: now });
+      var lang = window.CURRENT_LANG || 'en';
+      var textEn = '';
+      if (lang !== 'en' && MRTimer.translateTexts) {
+        try {
+          var trArr = await MRTimer.translateTexts([text], 'en', lang);
+          if (trArr && trArr[0]) textEn = trArr[0];
+        } catch (e) {}
+      }
+      var msgObj = { id: 'm_' + now, sender: 'PLAYER', text: text, tsMs: now };
+      if (lang !== 'en') {
+        msgObj.lang = lang;
+        if (textEn) msgObj.textEn = textEn;
+      }
+      msgs.push(msgObj);
       await MRTimer.updateRoomFields(CURRENT_STORE.storeId, CURRENT_ROOM.roomId, {
         chatMessages: msgs,
         unreadForMaster: (Number(ROOM_STATE.unreadForMaster) || 0) + 1,
@@ -2292,7 +2429,7 @@
     }
     async function cacheCurrentRoomVideos(silent) {
       if (!CURRENT_ROOM) return;
-      var urls = [CURRENT_ROOM.introVideoUrl, CURRENT_ROOM.winVideoUrl, CURRENT_ROOM.failVideoUrl];
+      var urls = [CURRENT_ROOM.introVideoUrl, CURRENT_ROOM.winVideoUrl, CURRENT_ROOM.failVideoUrl, CURRENT_ROOM.ambientAudioUrl];
       (MASTER_CONFIG.hints || []).forEach(function (h) {
         if (h.roomId === CURRENT_ROOM.roomId && h.clueType === 'VIDEO_CLUE' && h.mediaUrl) urls.push(h.mediaUrl);
       });
@@ -2379,8 +2516,251 @@
     }
     function closeModal(id) { document.getElementById(id).classList.remove('open'); }
     function closeAllModals() {
-      ['inventoryModal', 'clueViewerModal', 'notepadModal', 'chatModal', 'phoneModal', 'cameraModal', 'toolsModal', 'adminModal'].forEach(closeModal);
+      ['inventoryModal', 'clueViewerModal', 'notepadModal', 'chatModal', 'phoneModal', 'cameraModal', 'toolsModal', 'accessibilityModal', 'adminModal'].forEach(closeModal);
     }
+
+    /* =========================================================================
+     * AMBIENT ROOM AUDIO CONTROLLER (Loops on ACTIVE, Auto-Ducks on Media)
+     * ========================================================================= */
+    var AMBIENT_ENABLED = true;
+    var AMBIENT_DUCK_COUNT = 0;
+    var AMBIENT_LOADED_URL = '';
+
+    function updateAmbientButton() {
+      var btn = document.getElementById('ambientToggleBtn');
+      if (!btn) return;
+      var hasTrack = Boolean(CURRENT_ROOM && CURRENT_ROOM.ambientAudioUrl);
+      btn.textContent = AMBIENT_ENABLED ? '🎵' : '🔇';
+      btn.classList.toggle('ambient-on', Boolean(AMBIENT_ENABLED && hasTrack && ROOM_STATE && ROOM_STATE.status === 'ACTIVE' && AMBIENT_DUCK_COUNT === 0));
+      btn.style.opacity = hasTrack ? '1' : '0.45';
+      btn.title = hasTrack ? (AMBIENT_ENABLED ? 'Ambient Music: ON (Tap to Mute)' : 'Ambient Music: OFF (Tap to Play)') : 'No ambient audio configured for this room';
+    }
+
+    function toggleAmbientAudio() {
+      if (!CURRENT_ROOM || !CURRENT_ROOM.ambientAudioUrl) {
+        showVisualAlert('No ambient audio file set for this room in Google Sheets.');
+        return;
+      }
+      AMBIENT_ENABLED = !AMBIENT_ENABLED;
+      syncAmbientAudio();
+    }
+
+    function setAmbientDuck(isDucked) {
+      if (isDucked) AMBIENT_DUCK_COUNT++;
+      else AMBIENT_DUCK_COUNT = Math.max(0, AMBIENT_DUCK_COUNT - 1);
+      syncAmbientAudio();
+    }
+    window.setAmbientDuck = setAmbientDuck;
+
+    async function syncAmbientAudio() {
+      updateAmbientButton();
+      var el = document.getElementById('ambientAudioEl');
+      if (!el) return;
+      var rawUrl = CURRENT_ROOM && CURRENT_ROOM.ambientAudioUrl;
+      var shouldPlay = Boolean(
+        AMBIENT_ENABLED &&
+        rawUrl &&
+        AMBIENT_DUCK_COUNT === 0 &&
+        ROOM_STATE &&
+        ROOM_STATE.status === 'ACTIVE'
+      );
+
+      if (!shouldPlay) {
+        try { el.pause(); } catch (e) {}
+        if (!ROOM_STATE || ROOM_STATE.status === 'STANDBY' || ROOM_STATE.status === 'ESCAPED' || ROOM_STATE.status === 'FAILED') {
+          try { el.currentTime = 0; } catch (e) {}
+        }
+        return;
+      }
+
+      var vol = (MASTER_CONFIG && MASTER_CONFIG.settings && MASTER_CONFIG.settings.ambientVolumeDefault) || 0.35;
+      el.volume = Math.max(0.05, Math.min(1, Number(vol) || 0.35));
+      if (AMBIENT_LOADED_URL !== rawUrl) {
+        AMBIENT_LOADED_URL = rawUrl;
+        var resolved = await MRTimer.resolveCachedMediaUrl(rawUrl);
+        el.src = resolved || rawUrl;
+      }
+      el.play().catch(function () {});
+    }
+    window.syncAmbientAudio = syncAmbientAudio;
+
+    /* =========================================================================
+     * ACCESSIBILITY & TRANSLATION ENGINE (Colorblind, Text Size, Motion, EN/ES/HE)
+     * ========================================================================= */
+    window.CURRENT_LANG = 'en';
+    var A11Y_COLOR_MODE = 'default';
+    var A11Y_TEXT_SIZE = 'normal';
+    var A11Y_REDUCE_MOTION = false;
+    var A11Y_VISUAL_ALERTS = false;
+    var DYNAMIC_TR_MAP = {};
+
+    var LANG_LABELS = {
+      en: '🇺🇸 English',
+      es: '🇪🇸 Español',
+      he: '🇮🇱 עברית'
+    };
+
+    var UI_I18N = {
+      en: {
+        a11y_title: 'Accessibility & Language', a11y_language: 'Language / Translation',
+        a11y_color: 'Colorblind & Contrast Mode', a11y_text: 'Text Size',
+        a11y_comfort: 'Motion & Visual Sound Alerts', back_to_timer: 'Back to Timer',
+        tool_lock_guide: 'Lock Guide', tool_calculator: 'Calculator', tool_glossary: 'Glossary'
+      },
+      es: {
+        a11y_title: 'Accesibilidad e Idioma', a11y_language: 'Idioma / Traducción',
+        a11y_color: 'Modo Daltonismo y Contraste', a11y_text: 'Tamaño de Texto',
+        a11y_comfort: 'Movimiento y Alertas Visuales', back_to_timer: 'Volver al Temporizador',
+        tool_lock_guide: 'Guía de Candados', tool_calculator: 'Calculadora', tool_glossary: 'Glosario'
+      },
+      he: {
+        a11y_title: 'נגישות ושפה', a11y_language: 'שפה / תרגום',
+        a11y_color: 'מצב עיוורון צבעים וניגודיות', a11y_text: 'גודל טקסט',
+        a11y_comfort: 'תנועה והתראות חזותיות', back_to_timer: 'חזרה לטיימר',
+        tool_lock_guide: 'מדריך מנעולים', tool_calculator: 'מחשבון', tool_glossary: 'מילון מונחים'
+      }
+    };
+
+    function getTranslatedText(raw) {
+      var s = String(raw || '');
+      if (!s || window.CURRENT_LANG === 'en') return s;
+      var k = window.CURRENT_LANG + '|' + s;
+      return DYNAMIC_TR_MAP[k] !== undefined ? DYNAMIC_TR_MAP[k] : s;
+    }
+    window.getTranslatedText = getTranslatedText;
+
+    async function translateDynamicTexts(texts, onDone) {
+      if (window.CURRENT_LANG === 'en' || !MRTimer.translateTexts) return;
+      var lang = window.CURRENT_LANG;
+      var unique = [];
+      (texts || []).forEach(function (t) {
+        var s = String(t || '').trim();
+        if (s && DYNAMIC_TR_MAP[lang + '|' + s] === undefined && unique.indexOf(s) === -1) {
+          unique.push(s);
+        }
+      });
+      if (!unique.length) return;
+      var res = await MRTimer.translateTexts(unique, lang, 'en');
+      for (var i = 0; i < unique.length; i++) {
+        DYNAMIC_TR_MAP[lang + '|' + unique[i]] = (res && res[i]) ? res[i] : unique[i];
+      }
+      if (onDone) onDone();
+    }
+    window.translateDynamicTexts = translateDynamicTexts;
+
+    function openAccessibilityModal() {
+      renderLanguageButtons();
+      document.getElementById('accessibilityModal').classList.add('open');
+    }
+
+    function renderLanguageButtons() {
+      var row = document.getElementById('a11yLangRow');
+      if (!row) return;
+      var langs = (MASTER_CONFIG && MASTER_CONFIG.settings && MASTER_CONFIG.settings.enabledLanguages) || ['en', 'es', 'he'];
+      if (langs.indexOf('en') === -1) langs = ['en'].concat(langs);
+      row.innerHTML = langs.map(function (code) {
+        var lbl = LANG_LABELS[code] || code.toUpperCase();
+        var act = code === window.CURRENT_LANG ? ' active' : '';
+        return '<button type="button" class="a11y-btn' + act + '" onclick="setAppLanguage(\'' + code + '\')">' + lbl + '</button>';
+      }).join('');
+    }
+
+    async function setAppLanguage(lang) {
+      window.CURRENT_LANG = String(lang || 'en').toLowerCase();
+      document.documentElement.dir = window.CURRENT_LANG === 'he' ? 'rtl' : 'ltr';
+      document.documentElement.lang = window.CURRENT_LANG;
+      renderLanguageButtons();
+      applyUiTranslations();
+
+      var stEl = document.getElementById('a11yTranslateStatus');
+      if (window.CURRENT_LANG === 'en') {
+        if (stEl) stEl.textContent = 'English active.';
+        renderInventory();
+        renderChatList();
+        renderPlayerQuickChats();
+        return;
+      }
+
+      if (stEl) stEl.textContent = 'Translating room content...';
+      var batch = [];
+      (MASTER_CONFIG.glossary || []).forEach(function (g) {
+        if (g.term) batch.push(g.term);
+        if (g.definition) batch.push(g.definition);
+        if (g.category) batch.push(g.category);
+      });
+      ((ROOM_STATE && ROOM_STATE.chatMessages) || []).forEach(function (m) {
+        if (m.sender === 'MASTER' && m.text) batch.push(m.text);
+      });
+      await translateDynamicTexts(batch);
+      if (stEl) stEl.textContent = 'Translated to ' + (LANG_LABELS[window.CURRENT_LANG] || window.CURRENT_LANG.toUpperCase()) + '. Live GM chat will also auto-translate!';
+      renderInventory();
+      renderChatList();
+      renderPlayerQuickChats();
+    }
+
+    function applyUiTranslations() {
+      var dict = UI_I18N[window.CURRENT_LANG] || UI_I18N.en;
+      document.querySelectorAll('[data-i18n]').forEach(function (el) {
+        var key = el.getAttribute('data-i18n');
+        if (dict[key]) el.textContent = dict[key];
+      });
+    }
+
+    function setColorMode(mode) {
+      A11Y_COLOR_MODE = mode || 'default';
+      if (A11Y_COLOR_MODE === 'default') document.body.removeAttribute('data-color-mode');
+      else document.body.setAttribute('data-color-mode', A11Y_COLOR_MODE);
+      document.querySelectorAll('#accessibilityModal [data-cm]').forEach(function (b) {
+        b.classList.toggle('active', b.getAttribute('data-cm') === A11Y_COLOR_MODE);
+      });
+    }
+
+    function setTextSize(sz) {
+      A11Y_TEXT_SIZE = sz || 'normal';
+      if (A11Y_TEXT_SIZE === 'normal') document.body.removeAttribute('data-text-size');
+      else document.body.setAttribute('data-text-size', A11Y_TEXT_SIZE);
+      document.querySelectorAll('#accessibilityModal [data-ts]').forEach(function (b) {
+        b.classList.toggle('active', b.getAttribute('data-ts') === A11Y_TEXT_SIZE);
+      });
+    }
+
+    function toggleReduceMotion() {
+      A11Y_REDUCE_MOTION = !A11Y_REDUCE_MOTION;
+      document.body.classList.toggle('reduce-motion', A11Y_REDUCE_MOTION);
+      var btn = document.getElementById('a11yMotionBtn');
+      if (btn) {
+        btn.textContent = 'Reduce Motion: ' + (A11Y_REDUCE_MOTION ? 'ON' : 'OFF');
+        btn.classList.toggle('active', A11Y_REDUCE_MOTION);
+      }
+    }
+
+    function toggleVisualAlerts() {
+      A11Y_VISUAL_ALERTS = !A11Y_VISUAL_ALERTS;
+      var btn = document.getElementById('a11yVisualBtn');
+      if (btn) {
+        btn.textContent = 'Visual Sound Alerts: ' + (A11Y_VISUAL_ALERTS ? 'ON' : 'OFF');
+        btn.classList.toggle('active', A11Y_VISUAL_ALERTS);
+      }
+    }
+
+    var _visualToastTimer = null;
+    function showVisualAlert(msg) {
+      var el = document.getElementById('visualAlertToast');
+      if (!el) return;
+      el.textContent = '🔔 ' + msg;
+      el.classList.add('show');
+      clearTimeout(_visualToastTimer);
+      _visualToastTimer = setTimeout(function () { el.classList.remove('show'); }, 3500);
+    }
+
+    function resetAccessibilityDefaults() {
+      setColorMode('default');
+      setTextSize('normal');
+      if (A11Y_REDUCE_MOTION) toggleReduceMotion();
+      if (A11Y_VISUAL_ALERTS) toggleVisualAlerts();
+      if (window.CURRENT_LANG !== 'en') setAppLanguage('en');
+    }
+    window.resetAccessibilityDefaults = resetAccessibilityDefaults;
 
     bootPlayer();
   </script>

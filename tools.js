@@ -232,6 +232,7 @@
     };
 
     openToolShell('📻 Secret Radio Tuner', html, function () {
+      if (global.setAmbientDuck) global.setAmbientDuck(true);
       var sl = document.getElementById('radioSlider');
       var btn = document.getElementById('radioPowerBtn');
       sl.addEventListener('input', updateDial);
@@ -261,7 +262,10 @@
         } catch (e) {}
         updateDial();
       });
-    }, stopRadioAudio);
+    }, function () {
+      stopRadioAudio();
+      if (global.setAmbientDuck) global.setAmbientDuck(false);
+    });
   }
 
   /* ==========================================================================
@@ -625,11 +629,15 @@
     };
 
     openToolShell('🔊 Audio Lab / Voice Unscrambler', html, function () {
+      if (global.setAmbientDuck) global.setAmbientDuck(true);
       var sl = document.getElementById('alSpeed');
       if (sl) sl.addEventListener('input', function () {
         document.getElementById('alSpeedLbl').textContent = Number(sl.value).toFixed(1) + 'x';
       });
-    }, stopAl);
+    }, function () {
+      stopAl();
+      if (global.setAmbientDuck) global.setAmbientDuck(false);
+    });
   }
 
   /* ==========================================================================
@@ -997,6 +1005,223 @@
   }
 
   /* ==========================================================================
+   * 10. BASIC CALCULATOR (Always-On Room Tool, Auto-Clears on Room Reset)
+   * ========================================================================== */
+  var _calcSessionState = {};
+
+  function openCalculatorTool() {
+    var st = HOST.getState();
+    var sessKey = st.sessionId || 'default';
+    if (!_calcSessionState[sessKey]) {
+      _calcSessionState[sessKey] = { expr: '', display: '0', history: [] };
+    }
+    var mem = _calcSessionState[sessKey];
+
+    function renderCalc() {
+      var exprEl = document.getElementById('calcExpr');
+      var dispEl = document.getElementById('calcDisplay');
+      var histEl = document.getElementById('calcHistory');
+      if (exprEl) exprEl.textContent = mem.expr || '\u00a0';
+      if (dispEl) dispEl.textContent = mem.display || '0';
+      if (histEl) {
+        if (!mem.history.length) {
+          histEl.innerHTML = '<div style="color:var(--muted);font-size:0.84rem;text-align:center;margin:auto;">Recent calculations appear here.</div>';
+        } else {
+          histEl.innerHTML = mem.history.slice().reverse().map(function (h) {
+            return '<button type="button" onclick="MRTools._calcUseResult(\'' + global.MRTimer.escapeHtml(h.res) + '\')" ' +
+              'style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:8px 10px;text-align:right;cursor:pointer;color:#fff;display:flex;flex-direction:column;gap:2px;">' +
+              '<span style="font-size:0.78rem;color:var(--muted);font-family:monospace;">' + global.MRTimer.escapeHtml(h.eq) + '</span>' +
+              '<span style="font-size:1.05rem;font-weight:700;color:#86efac;font-family:monospace;">= ' + global.MRTimer.escapeHtml(h.res) + '</span>' +
+            '</button>';
+          }).join('');
+        }
+      }
+    }
+
+    global.MRTools._calcUseResult = function (val) {
+      mem.display = String(val);
+      mem.expr = '';
+      renderCalc();
+    };
+
+    global.MRTools._calcTap = function (tok) {
+      if (global.MRTimer) global.MRTimer.playSound('key');
+      if (tok === 'C') {
+        mem.expr = '';
+        mem.display = '0';
+        renderCalc();
+        return;
+      }
+      if (tok === 'BK') {
+        if (mem.display.length > 1) mem.display = mem.display.slice(0, -1);
+        else mem.display = '0';
+        renderCalc();
+        return;
+      }
+      if (tok === 'SIGN') {
+        if (mem.display !== '0' && mem.display !== 'Error') {
+          mem.display = mem.display.charAt(0) === '-' ? mem.display.slice(1) : ('-' + mem.display);
+        }
+        renderCalc();
+        return;
+      }
+      if (tok === '=') {
+        var full = (mem.expr + ' ' + mem.display).trim();
+        if (!full) return;
+        try {
+          var safe = full.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-');
+          if (!/^[0-9+\-*/.()\s]+$/.test(safe)) throw new Error('Invalid');
+          var val = Function('"use strict"; return (' + safe + ');')();
+          if (typeof val !== 'number' || !isFinite(val)) throw new Error('Math error');
+          var rounded = Math.round(val * 1e8) / 1e8;
+          var resStr = String(rounded);
+          mem.history.push({ eq: full, res: resStr });
+          if (mem.history.length > 6) mem.history.shift();
+          mem.expr = '';
+          mem.display = resStr;
+        } catch (e) {
+          mem.expr = '';
+          mem.display = 'Error';
+        }
+        renderCalc();
+        return;
+      }
+      if (tok === '+' || tok === '−' || tok === '×' || tok === '÷') {
+        if (mem.display === 'Error') mem.display = '0';
+        mem.expr = (mem.expr ? mem.expr + ' ' : '') + mem.display + ' ' + tok;
+        mem.display = '0';
+        renderCalc();
+        return;
+      }
+      if (tok === '.') {
+        if (mem.display === 'Error') mem.display = '0';
+        if (mem.display.indexOf('.') === -1) mem.display += '.';
+        renderCalc();
+        return;
+      }
+      // Digit 0-9
+      if (mem.display === '0' || mem.display === 'Error') mem.display = tok;
+      else if (mem.display.length < 14) mem.display += tok;
+      renderCalc();
+    };
+
+    var btnStyle = 'padding:14px 8px;border-radius:12px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.07);color:#fff;font-size:1.25rem;font-weight:700;cursor:pointer;';
+    var opStyle = 'padding:14px 8px;border-radius:12px;border:1px solid rgba(200,30,37,0.5);background:rgba(200,30,37,0.22);color:#ffb3b6;font-size:1.3rem;font-weight:800;cursor:pointer;';
+    var eqStyle = 'padding:14px 8px;border-radius:12px;border:none;background:#c81e25;color:#fff;font-size:1.35rem;font-weight:800;cursor:pointer;';
+
+    var html =
+      '<div style="display:grid;grid-template-columns:minmax(280px,1.4fr) minmax(180px,0.9fr);gap:16px;align-items:stretch;">' +
+        '<div style="display:flex;flex-direction:column;gap:10px;">' +
+          '<div style="background:#0d0d12;border:1px solid var(--border);border-radius:14px;padding:12px 16px;text-align:right;">' +
+            '<div id="calcExpr" style="font-family:monospace;font-size:0.9rem;color:var(--muted);min-height:1.2em;">&nbsp;</div>' +
+            '<div id="calcDisplay" style="font-family:monospace;font-size:2.2rem;font-weight:800;color:#fff;overflow:hidden;text-overflow:ellipsis;">0</div>' +
+          '</div>' +
+          '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">' +
+            '<button type="button" style="' + opStyle + '" onclick="MRTools._calcTap(\'C\')">C</button>' +
+            '<button type="button" style="' + btnStyle + '" onclick="MRTools._calcTap(\'BK\')">⌫</button>' +
+            '<button type="button" style="' + btnStyle + '" onclick="MRTools._calcTap(\'SIGN\')">±</button>' +
+            '<button type="button" style="' + opStyle + '" onclick="MRTools._calcTap(\'÷\')">÷</button>' +
+            '<button type="button" style="' + btnStyle + '" onclick="MRTools._calcTap(\'7\')">7</button>' +
+            '<button type="button" style="' + btnStyle + '" onclick="MRTools._calcTap(\'8\')">8</button>' +
+            '<button type="button" style="' + btnStyle + '" onclick="MRTools._calcTap(\'9\')">9</button>' +
+            '<button type="button" style="' + opStyle + '" onclick="MRTools._calcTap(\'×\')">×</button>' +
+            '<button type="button" style="' + btnStyle + '" onclick="MRTools._calcTap(\'4\')">4</button>' +
+            '<button type="button" style="' + btnStyle + '" onclick="MRTools._calcTap(\'5\')">5</button>' +
+            '<button type="button" style="' + btnStyle + '" onclick="MRTools._calcTap(\'6\')">6</button>' +
+            '<button type="button" style="' + opStyle + '" onclick="MRTools._calcTap(\'−\')">−</button>' +
+            '<button type="button" style="' + btnStyle + '" onclick="MRTools._calcTap(\'1\')">1</button>' +
+            '<button type="button" style="' + btnStyle + '" onclick="MRTools._calcTap(\'2\')">2</button>' +
+            '<button type="button" style="' + btnStyle + '" onclick="MRTools._calcTap(\'3\')">3</button>' +
+            '<button type="button" style="' + opStyle + '" onclick="MRTools._calcTap(\'+\')">+</button>' +
+            '<button type="button" style="' + btnStyle + 'grid-column:span 2;" onclick="MRTools._calcTap(\'0\')">0</button>' +
+            '<button type="button" style="' + btnStyle + '" onclick="MRTools._calcTap(\'.\')">.</button>' +
+            '<button type="button" style="' + eqStyle + '" onclick="MRTools._calcTap(\'=\')">=</button>' +
+          '</div>' +
+        '</div>' +
+        '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;">' +
+          '<div style="font-size:0.78rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);font-weight:700;">Recent Tape (Tap to Reuse)</div>' +
+          '<div id="calcHistory" style="display:flex;flex-direction:column;gap:8px;flex:1;overflow-y:auto;"></div>' +
+        '</div>' +
+      '</div>';
+
+    openToolShell('🧮 Calculator', html, renderCalc);
+  }
+
+  /* ==========================================================================
+   * 11. CUSTOM GLOSSARY (Sheet-Driven Room Vocabulary & Definitions)
+   * ========================================================================== */
+  function openGlossaryTool() {
+    var cfg = HOST.getConfig();
+    var room = HOST.getRoom();
+    var roomIdLower = String(room.roomId || '').trim().toLowerCase();
+    var trFn = global.getTranslatedText || function (t) { return t; };
+
+    var terms = (cfg.glossary || []).filter(function (g) {
+      var rids = Array.isArray(g.roomIds) && g.roomIds.length ? g.roomIds : ['ALL'];
+      if (rids.indexOf('ALL') !== -1 || rids.indexOf('all') !== -1) return true;
+      return roomIdLower && rids.indexOf(roomIdLower) !== -1;
+    });
+
+    var letters = [];
+    terms.forEach(function (t) {
+      var ch = String(trFn(t.term) || t.term || '').trim().charAt(0).toUpperCase();
+      if (ch && letters.indexOf(ch) === -1) letters.push(ch);
+    });
+    letters.sort();
+
+    var activeLetter = 'ALL';
+
+    function renderGlossary() {
+      var bar = document.getElementById('glossaryLetterBar');
+      var listEl = document.getElementById('glossaryList');
+      if (bar) {
+        bar.innerHTML = ['ALL'].concat(letters).map(function (l) {
+          var isAct = l === activeLetter;
+          return '<button type="button" onclick="MRTools._glossFilter(\'' + l + '\')" ' +
+            'style="padding:7px 12px;border-radius:999px;border:1px solid ' + (isAct ? '#c81e25' : 'rgba(255,255,255,0.16)') + ';' +
+            'background:' + (isAct ? '#c81e25' : 'rgba(255,255,255,0.06)') + ';color:#fff;font-weight:700;font-size:0.84rem;cursor:pointer;">' +
+            (l === 'ALL' ? 'All (' + terms.length + ')' : l) + '</button>';
+        }).join('');
+      }
+      if (!listEl) return;
+      var shown = terms.filter(function (t) {
+        if (activeLetter === 'ALL') return true;
+        var ch = String(trFn(t.term) || t.term || '').trim().charAt(0).toUpperCase();
+        return ch === activeLetter;
+      });
+      if (!shown.length) {
+        listEl.innerHTML = '<div style="padding:24px;text-align:center;color:var(--muted);">No glossary terms configured for this room yet.</div>';
+        return;
+      }
+      listEl.innerHTML = shown.map(function (t) {
+        var termTxt = trFn(t.term);
+        var defTxt = trFn(t.definition);
+        var catTxt = t.category ? trFn(t.category) : '';
+        return '<div style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">' +
+            '<div style="font-size:1.1rem;font-weight:800;color:#fff;">' + global.MRTimer.escapeHtml(termTxt) + '</div>' +
+            (catTxt ? '<span style="font-size:0.72rem;font-weight:700;text-transform:uppercase;padding:3px 9px;border-radius:999px;background:rgba(59,130,246,0.2);color:#93c5fd;">' + global.MRTimer.escapeHtml(catTxt) + '</span>' : '') +
+          '</div>' +
+          '<div style="font-size:0.95rem;line-height:1.55;color:#e2e8f0;white-space:pre-line;">' + global.MRTimer.escapeHtml(defTxt) + '</div>' +
+        '</div>';
+      }).join('');
+    }
+
+    global.MRTools._glossFilter = function (l) {
+      activeLetter = l;
+      renderGlossary();
+    };
+
+    var html =
+      '<div style="display:flex;flex-direction:column;gap:12px;">' +
+        '<div id="glossaryLetterBar" style="display:flex;gap:8px;flex-wrap:wrap;"></div>' +
+        '<div id="glossaryList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;"></div>' +
+      '</div>';
+
+    openToolShell('📖 Glossary', html, renderGlossary);
+  }
+
+  /* ==========================================================================
    * FORCE APP UPDATE (Clears SW + Shell Cache, Preserves Store & Room!)
    * ========================================================================== */
   async function forceAppUpdate() {
@@ -1028,6 +1253,8 @@
     openMapTool: openMapTool,
     openSafeTool: openSafeTool,
     openLockGuidesTool: openLockGuidesTool,
+    openCalculatorTool: openCalculatorTool,
+    openGlossaryTool: openGlossaryTool,
     forceAppUpdate: forceAppUpdate
   };
 })(window);

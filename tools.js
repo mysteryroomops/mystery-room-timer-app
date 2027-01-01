@@ -579,19 +579,69 @@
   }
 
   /* ==========================================================================
-   * 8. SAFE-CRACKER ROTARY / TILT DIAL
+   * 8. SAFE-CRACKER ROTARY / TILT DIAL (Sheet-Driven Combo + Reward Reveal)
    * ========================================================================== */
   function openSafeTool() {
+    var room = HOST.getRoom();
+    var cfg = HOST.getConfig();
+    var puzzle = (cfg.safePuzzles || []).find(function (s) { return s.roomId === room.roomId; }) || {
+      safeTitle: 'Security Safe (Demo)',
+      combo: [14, 38, 7],
+      hintOnMatch: true,
+      rewardText: 'SAFE UNLOCKED! Secret Code: 9999',
+      rewardMediaUrl: ''
+    };
+    var targetCombo = (puzzle.combo && puzzle.combo.length) ? puzzle.combo : [14, 38, 7];
+    var entered = [];
+    var currentVal = 0;
+    var tiltEnabled = false;
+    var unlocked = false;
+
+    function renderSlotsHtml() {
+      return targetCombo.map(function (_, idx) {
+        var hasVal = idx < entered.length;
+        return '<div style="min-width:56px;padding:8px 12px;border-radius:10px;background:#101014;border:2px solid ' +
+          (hasVal ? '#c81e25' : 'rgba(255,255,255,0.16)') +
+          ';font-family:\'Bricolage Grotesque\',sans-serif;font-size:1.35rem;font-weight:800;text-align:center;">' +
+          (hasVal ? String(entered[idx]) : '--') + '</div>';
+      }).join('');
+    }
+
     var html =
-      '<div style="display:flex;flex-direction:column;align-items:center;gap:14px;padding:10px;">' +
-        '<div style="font-size:0.88rem;color:var(--muted);">Drag the dial (or tilt the tablet) and listen for the mechanical clicks.</div>' +
-        '<div id="safeDial" style="width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,#2a2a35 0%,#121216 70%);border:6px solid #444;display:flex;align-items:center;justify-content:center;font-family:\'Bricolage Grotesque\',sans-serif;font-size:3rem;font-weight:800;color:#fff;box-shadow:0 12px 30px rgba(0,0,0,0.6);">0</div>' +
-        '<input id="safeSlider" type="range" min="0" max="59" value="0" style="width:100%;max-width:420px;accent-color:#c81e25;" />' +
-        '<div id="safeStatus" style="font-size:0.9rem;color:#fde047;">Current Dial Position: 0</div>' +
+      '<div style="display:flex;flex-direction:column;align-items:center;gap:14px;padding:6px;">' +
+        '<div style="font-family:\'Bricolage Grotesque\',sans-serif;font-size:1.25rem;font-weight:700;">' + global.MRTimer.escapeHtml(puzzle.safeTitle) + '</div>' +
+        '<div id="safeSlots" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">' + renderSlotsHtml() + '</div>' +
+        '<div id="safeDialBox" style="display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;">' +
+          '<div id="safeDial" style="width:170px;height:170px;border-radius:50%;background:radial-gradient(circle,#2a2a35 0%,#121216 70%);border:6px solid #444;display:flex;align-items:center;justify-content:center;font-family:\'Bricolage Grotesque\',sans-serif;font-size:2.8rem;font-weight:800;color:#fff;box-shadow:0 12px 30px rgba(0,0,0,0.6);transition:border-color 0.15s ease;">0</div>' +
+          '<input id="safeSlider" type="range" min="0" max="59" value="0" style="width:100%;max-width:440px;accent-color:#c81e25;height:34px;" />' +
+          '<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">' +
+            '<button id="safeLockBtn" class="btn-sm crimson" style="padding:11px 22px;font-size:0.95rem;" onclick="MRTools._safeLockNum()">🔒 Lock Number</button>' +
+            '<button class="btn-sm" style="padding:11px 16px;" onclick="MRTools._safeReset()">↺ Reset</button>' +
+            '<button id="safeTiltBtn" class="btn-sm" style="padding:11px 16px;" onclick="MRTools._safeToggleTilt()">📐 Tilt: OFF</button>' +
+          '</div>' +
+        '</div>' +
+        '<div id="safeStatus" style="font-size:0.95rem;font-weight:600;color:var(--muted);text-align:center;min-height:24px;">Dial to Number 1 and tap Lock Number.</div>' +
+        '<div id="safeRewardBox" style="display:none;width:100%;background:rgba(34,197,94,0.14);border:2px solid #22c55e;border-radius:14px;padding:18px;text-align:center;flex-direction:column;gap:12px;"></div>' +
       '</div>';
 
+    function updateDial(v) {
+      currentVal = v;
+      var d = document.getElementById('safeDial');
+      if (d) {
+        d.textContent = String(v);
+        d.style.transform = 'rotate(' + (v * 6) + 'deg)';
+      }
+      if (!unlocked && puzzle.hintOnMatch && entered.length < targetCombo.length && v === targetCombo[entered.length]) {
+        if (d) d.style.borderColor = '#f59e0b';
+        if (global.MRTimer) global.MRTimer.playSound('warn5Min');
+      } else {
+        if (d) d.style.borderColor = '#444';
+        if (global.MRTimer) global.MRTimer.playSound('key');
+      }
+    }
+
     function onTilt(e) {
-      if (e.gamma === null || e.gamma === undefined) return;
+      if (!tiltEnabled || unlocked || e.gamma === null || e.gamma === undefined) return;
       var sl = document.getElementById('safeSlider');
       if (!sl) return;
       var val = Math.max(0, Math.min(59, Math.round(((e.gamma + 45) / 90) * 59)));
@@ -600,15 +650,65 @@
         updateDial(val);
       }
     }
-    function updateDial(v) {
-      var d = document.getElementById('safeDial');
-      if (d) { d.textContent = String(v); d.style.transform = 'rotate(' + (v * 6) + 'deg)'; }
-      var st = document.getElementById('safeStatus');
-      if (st) st.textContent = 'Current Dial Position: ' + v;
-      if (global.MRTimer) global.MRTimer.playSound('key');
-    }
 
-    openToolShell('🧭 Safe-Cracker Dial', html, function () {
+    global.MRTools._safeToggleTilt = function () {
+      tiltEnabled = !tiltEnabled;
+      var b = document.getElementById('safeTiltBtn');
+      if (b) { b.textContent = tiltEnabled ? '📐 Tilt: ON' : '📐 Tilt: OFF'; b.classList.toggle('crimson', tiltEnabled); }
+    };
+
+    global.MRTools._safeReset = function () {
+      entered = [];
+      unlocked = false;
+      document.getElementById('safeSlots').innerHTML = renderSlotsHtml();
+      document.getElementById('safeDialBox').style.display = 'flex';
+      document.getElementById('safeRewardBox').style.display = 'none';
+      var st = document.getElementById('safeStatus');
+      st.style.color = 'var(--muted)';
+      st.textContent = 'Dial reset — turn to Number 1 and tap Lock Number.';
+    };
+
+    global.MRTools._safeLockNum = function () {
+      if (unlocked) return;
+      entered.push(currentVal);
+      document.getElementById('safeSlots').innerHTML = renderSlotsHtml();
+      var st = document.getElementById('safeStatus');
+
+      if (entered.length < targetCombo.length) {
+        if (global.MRTimer) global.MRTimer.playSound('chat');
+        st.style.color = '#fde047';
+        st.textContent = 'Locked #' + entered.length + ' (' + currentVal + ') — dial to Number ' + (entered.length + 1) + '.';
+        return;
+      }
+
+      var isMatch = targetCombo.every(function (num, idx) { return Number(num) === Number(entered[idx]); });
+      if (isMatch) {
+        unlocked = true;
+        if (global.MRTimer) global.MRTimer.playSound('win');
+        document.getElementById('safeDialBox').style.display = 'none';
+        st.style.color = '#86efac';
+        st.textContent = '🔓 COMBINATION ACCEPTED — SAFE OPEN!';
+        var rBox = document.getElementById('safeRewardBox');
+        var rHtml = '<div style="font-size:1.1rem;font-weight:700;color:#bbf7d0;line-height:1.5;">' + global.MRTimer.escapeHtml(puzzle.rewardText) + '</div>';
+        if (puzzle.rewardMediaUrl) {
+          if (/\.mp4($|\?)/i.test(puzzle.rewardMediaUrl)) {
+            rHtml += '<video controls autoplay playsinline style="width:100%;max-height:240px;border-radius:10px;" src="' + global.MRTimer.escapeHtml(puzzle.rewardMediaUrl) + '"></video>';
+          } else {
+            rHtml += '<img style="width:100%;max-height:240px;object-fit:contain;border-radius:10px;" src="' + global.MRTimer.escapeHtml(puzzle.rewardMediaUrl) + '" />';
+          }
+        }
+        rBox.innerHTML = rHtml;
+        rBox.style.display = 'flex';
+      } else {
+        if (global.MRTimer) global.MRTimer.playSound('error');
+        st.style.color = '#ff6b72';
+        st.textContent = 'Wrong combination (' + entered.join(' - ') + ') — tumblers reset! Try again.';
+        entered = [];
+        document.getElementById('safeSlots').innerHTML = renderSlotsHtml();
+      }
+    };
+
+    openToolShell('🧭 Safe Dial', html, function () {
       var sl = document.getElementById('safeSlider');
       sl.addEventListener('input', function () { updateDial(Number(sl.value)); });
       global.addEventListener('deviceorientation', onTilt);

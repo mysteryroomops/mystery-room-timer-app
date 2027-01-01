@@ -613,7 +613,7 @@
           </button>
           <button id="phoneToolTile" class="tool-tile" style="display:none;" onclick="launchToolFromDrawer('PHONE')">
             <span class="tool-tile-icon">📱</span>
-            <span class="tool-tile-name">Messages</span>
+            <span class="tool-tile-name">Phone</span>
           </button>
           <button id="cameraToolTile" class="tool-tile" style="display:none;" onclick="launchToolFromDrawer('CAMERA')">
             <span class="tool-tile-icon">📷</span>
@@ -767,23 +767,28 @@
     </div>
   </div>
 
-  <!-- Modal 4: Authentic Smartphone Messages Mini-App -->
+  <!-- Modal 4: Authentic Smartphone Phone Mini-App (Messages + Calls / Voicemail) -->
   <div id="phoneModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-head">
         <div class="modal-title">
-          <span>📱 Messages</span>
+          <span>📱 Phone</span>
           <span class="mini-clock js-mini-clock">60:00</span>
         </div>
-        <button class="close-btn" onclick="closeModal('phoneModal')">Back to Timer</button>
+        <button class="close-btn" onclick="closePhoneModal()">Back to Timer</button>
       </div>
       <div class="modal-body" style="gap:10px;">
         <div class="phone-status-bar">
           <span>📶 5G &nbsp;•&nbsp; Secure Carrier</span>
-          <span>Messages</span>
+          <div style="display:flex;gap:6px;">
+            <button class="tab-pill active" id="phoneModeSmsBtn" style="padding:4px 12px;font-size:0.76rem;" onclick="switchPhoneMode('SMS')">💬 Messages</button>
+            <button class="tab-pill" id="phoneModeCallBtn" style="padding:4px 12px;font-size:0.76rem;" onclick="switchPhoneMode('CALL')">📞 Keypad / Call</button>
+          </div>
           <span>🔋 94%</span>
         </div>
-        <div class="phone-layout">
+
+        <!-- Mode 1: Messages (SMS) -->
+        <div id="phoneSmsView" class="phone-layout">
           <div class="phone-sidebar">
             <button class="btn-sm crimson" style="width:100%;padding:10px;" onclick="startNewPhoneDraft()">✎ New Message</button>
             <div id="phoneContactsList" style="display:flex;flex-direction:column;gap:8px;margin-top:6px;"></div>
@@ -799,6 +804,40 @@
               <div id="phoneBodyPreview" class="phone-compose-input empty" onclick="openPhoneBodyKb()">Text Message...</div>
               <button class="phone-send-circle" title="Send" onclick="sendDraftPhoneMessage()">↑</button>
             </div>
+          </div>
+        </div>
+
+        <!-- Mode 2: Keypad / Calling & Voicemail -->
+        <div id="phoneCallView" style="display:none;flex:1;min-height:0;align-items:center;justify-content:center;">
+          <!-- Dialer Screen -->
+          <div id="phoneDialerBox" style="width:100%;max-width:340px;display:flex;flex-direction:column;gap:10px;align-items:center;">
+            <div id="dialNumberDisplay" class="code-box placeholder" style="width:100%;height:48px;font-size:1.5rem;">Enter number...</div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;">
+              <button class="key-btn" style="height:48px;" onclick="dialTap('1')">1</button>
+              <button class="key-btn" style="height:48px;" onclick="dialTap('2')">2</button>
+              <button class="key-btn" style="height:48px;" onclick="dialTap('3')">3</button>
+              <button class="key-btn" style="height:48px;" onclick="dialTap('4')">4</button>
+              <button class="key-btn" style="height:48px;" onclick="dialTap('5')">5</button>
+              <button class="key-btn" style="height:48px;" onclick="dialTap('6')">6</button>
+              <button class="key-btn" style="height:48px;" onclick="dialTap('7')">7</button>
+              <button class="key-btn" style="height:48px;" onclick="dialTap('8')">8</button>
+              <button class="key-btn" style="height:48px;" onclick="dialTap('9')">9</button>
+              <button class="key-btn secondary" style="height:48px;" onclick="dialClear()">Clear</button>
+              <button class="key-btn" style="height:48px;" onclick="dialTap('0')">0</button>
+              <button class="key-btn secondary" style="height:48px;" onclick="dialBack()">⌫</button>
+            </div>
+            <button style="width:68px;height:68px;border-radius:50%;border:none;background:#16a34a;color:#fff;font-size:1.8rem;cursor:pointer;box-shadow:0 8px 24px rgba(22,163,74,0.45);" onclick="placePhoneCall()">📞</button>
+          </div>
+
+          <!-- Active Call / Voicemail Screen -->
+          <div id="phoneActiveCallBox" style="display:none;width:100%;max-width:540px;flex-direction:column;align-items:center;gap:12px;text-align:center;background:#101016;border:1px solid var(--border);border-radius:18px;padding:24px;">
+            <div id="callTypeBadge" class="badge ACTIVE" style="font-size:0.78rem;padding:5px 14px;">CALLING...</div>
+            <div id="callContactName" style="font-family:'Bricolage Grotesque',sans-serif;font-size:1.7rem;font-weight:800;">Unknown</div>
+            <div id="callContactNum" style="color:var(--muted);font-size:0.95rem;">555-0142</div>
+            <div id="callTimerLbl" style="font-family:monospace;font-size:1.1rem;color:#86efac;">00:00</div>
+            <div id="callTranscriptBox" style="width:100%;min-height:80px;max-height:170px;overflow-y:auto;background:#181820;border:1px solid var(--border);border-radius:12px;padding:14px;font-size:0.95rem;line-height:1.5;color:#ececf4;text-align:left;">Ringing...</div>
+            <audio id="phoneCallAudioEl" style="display:none;"></audio>
+            <button style="margin-top:4px;padding:12px 28px;border-radius:999px;border:none;background:#dc2626;color:#fff;font-size:1rem;font-weight:700;cursor:pointer;" onclick="endPhoneCall()">📵 End Call</button>
           </div>
         </div>
       </div>
@@ -1827,13 +1866,158 @@
         pill.classList.remove('show');
         var latest = JSON.parse(JSON.stringify((ROOM_STATE && ROOM_STATE.phoneThreads) || threads));
         if (!latest[norm]) return;
-        var reply = auto ? auto.replyText : 'Message not delivered. Check the number and try again.';
+        var defaultInvalidSms = (MASTER_CONFIG && MASTER_CONFIG.settings && MASTER_CONFIG.settings.phoneInvalidSmsReply) || 'Message not delivered. Check the number and try again.';
+        var reply = auto ? auto.replyText : defaultInvalidSms;
         if (auto && auto.contactName) latest[norm].contactName = auto.contactName;
         latest[norm].messages.push({ sender: 'CONTACT', text: reply, tsMs: Date.now() });
         MRTimer.playSound('chat');
         handleRoomStateUpdate(Object.assign({}, ROOM_STATE, { phoneThreads: latest }));
         await MRTimer.updateRoomFields(CURRENT_STORE.storeId, CURRENT_ROOM.roomId, { phoneThreads: latest });
       }, 1600);
+    }
+
+    /* Phone Calling & Voicemail Controller */
+    var DIAL_NUM = '';
+    var CALL_RING_TIMEOUT = null;
+    var CALL_SEC_INTERVAL = null;
+    var CALL_ELAPSED_SEC = 0;
+
+    function closePhoneModal() {
+      endPhoneCall();
+      closeModal('phoneModal');
+    }
+    function switchPhoneMode(mode) {
+      document.getElementById('phoneModeSmsBtn').classList.toggle('active', mode === 'SMS');
+      document.getElementById('phoneModeCallBtn').classList.toggle('active', mode === 'CALL');
+      document.getElementById('phoneSmsView').style.display = mode === 'SMS' ? 'grid' : 'none';
+      document.getElementById('phoneCallView').style.display = mode === 'CALL' ? 'flex' : 'none';
+      if (mode === 'SMS') endPhoneCall();
+    }
+    function dialTap(d) {
+      if (DIAL_NUM.length >= 14) return;
+      MRTimer.playSound('key');
+      DIAL_NUM += d;
+      renderDialDisplay();
+    }
+    function dialBack() { DIAL_NUM = DIAL_NUM.slice(0, -1); renderDialDisplay(); }
+    function dialClear() { DIAL_NUM = ''; renderDialDisplay(); }
+    function renderDialDisplay() {
+      var el = document.getElementById('dialNumberDisplay');
+      if (!DIAL_NUM) { el.textContent = 'Enter number...'; el.classList.add('placeholder'); }
+      else { el.textContent = DIAL_NUM; el.classList.remove('placeholder'); }
+    }
+
+    function playPhoneTone_(freqs, durationMs) {
+      try {
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        var ctx = new Ctx();
+        var gain = ctx.createGain();
+        gain.gain.value = 0.14;
+        gain.connect(ctx.destination);
+        freqs.forEach(function (f) {
+          var osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.value = f;
+          osc.connect(gain);
+          osc.start();
+          osc.stop(ctx.currentTime + durationMs / 1000);
+        });
+        setTimeout(function () { try { ctx.close(); } catch (e) {} }, durationMs + 120);
+      } catch (e) {}
+    }
+
+    function placePhoneCall() {
+      var norm = MRTimer.normalizePhone(DIAL_NUM);
+      if (!norm) return;
+      endPhoneCall();
+
+      var calls = (MASTER_CONFIG && MASTER_CONFIG.phoneCalls) || [];
+      var match = calls.find(function (c) {
+        return c.roomId === CURRENT_ROOM.roomId && MRTimer.normalizePhone(c.phoneNumber) === norm;
+      });
+
+      document.getElementById('phoneDialerBox').style.display = 'none';
+      document.getElementById('phoneActiveCallBox').style.display = 'flex';
+      document.getElementById('callTypeBadge').textContent = 'RINGING...';
+      document.getElementById('callContactName').textContent = match ? match.contactName : 'Calling...';
+      document.getElementById('callContactNum').textContent = (match && match.displayNumber) || DIAL_NUM;
+      document.getElementById('callTimerLbl').textContent = '00:00';
+      document.getElementById('callTranscriptBox').textContent = 'Ringing...';
+
+      // Play 2 authentic US phone rings (440 + 480 Hz)
+      playPhoneTone_([440, 480], 750);
+      CALL_RING_TIMEOUT = setTimeout(function () {
+        playPhoneTone_([440, 480], 750);
+        CALL_RING_TIMEOUT = setTimeout(function () {
+          connectPhoneCall_(match, norm);
+        }, 1100);
+      }, 1100);
+    }
+
+    function connectPhoneCall_(match, norm) {
+      CALL_ELAPSED_SEC = 0;
+      CALL_SEC_INTERVAL = setInterval(function () {
+        CALL_ELAPSED_SEC++;
+        document.getElementById('callTimerLbl').textContent = MRTimer.formatClock(CALL_ELAPSED_SEC);
+      }, 1000);
+
+      var badge = document.getElementById('callTypeBadge');
+      var tBox = document.getElementById('callTranscriptBox');
+      var audioEl = document.getElementById('phoneCallAudioEl');
+
+      if (!match) {
+        badge.textContent = 'NOT IN SERVICE';
+        document.getElementById('callContactName').textContent = 'Number Not Recognized';
+        var invalidTxt = (MASTER_CONFIG && MASTER_CONFIG.settings && MASTER_CONFIG.settings.phoneInvalidCallText) ||
+          'The number you have dialed is not in service. Please check the number and try again.';
+        tBox.textContent = invalidTxt;
+        playPhoneTone_([913.8], 260);
+        setTimeout(function () { playPhoneTone_([1370.6], 260); }, 270);
+        setTimeout(function () { playPhoneTone_([1776.7], 360); }, 540);
+        speakCallText_(invalidTxt);
+        return;
+      }
+
+      var isVm = match.callType === 'VOICEMAIL';
+      badge.textContent = isVm ? 'VOICEMAIL' : 'CONNECTED';
+      tBox.textContent = match.transcript || (isVm ? 'Playing voicemail message...' : 'Call connected...');
+
+      if (isVm) {
+        playPhoneTone_([1000], 350);
+      }
+
+      if (match.audioUrl) {
+        audioEl.src = match.audioUrl;
+        audioEl.play().catch(function () {
+          if (match.speakIfNoAudio && match.transcript) speakCallText_(match.transcript);
+        });
+      } else if (match.speakIfNoAudio && match.transcript) {
+        setTimeout(function () { speakCallText_(match.transcript); }, isVm ? 450 : 150);
+      }
+    }
+
+    function speakCallText_(text) {
+      try {
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          var u = new SpeechSynthesisUtterance(text);
+          u.rate = 0.96;
+          window.speechSynthesis.speak(u);
+        }
+      } catch (e) {}
+    }
+
+    function endPhoneCall() {
+      if (CALL_RING_TIMEOUT) { clearTimeout(CALL_RING_TIMEOUT); CALL_RING_TIMEOUT = null; }
+      if (CALL_SEC_INTERVAL) { clearInterval(CALL_SEC_INTERVAL); CALL_SEC_INTERVAL = null; }
+      try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
+      var audioEl = document.getElementById('phoneCallAudioEl');
+      if (audioEl) { audioEl.pause(); audioEl.removeAttribute('src'); }
+      var activeBox = document.getElementById('phoneActiveCallBox');
+      var dialerBox = document.getElementById('phoneDialerBox');
+      if (activeBox) activeBox.style.display = 'none';
+      if (dialerBox) dialerBox.style.display = 'flex';
     }
 
     /* =========================================================================

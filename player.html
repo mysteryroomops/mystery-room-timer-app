@@ -1,4 +1,4 @@
-<!DOCTYPE html><html><head><style>html{font-family:'Google Sans Text Numerals','Google Sans Flex','Google Sans',sans-serif}button,input,select,textarea{font-family:inherit}</style></head><!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -13,9 +13,9 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="./config.js"></script>
-  <script src="./shared.js?v=20"></script>
+  <script src="./shared.js?v=21"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
-  <script src="./tools.js?v=20"></script>
+  <script src="./tools.js?v=21"></script>
   <style>
     :root {
       --bg: #0f0f11;
@@ -605,20 +605,20 @@
         <div id="statusBadge" class="status-badge">STANDBY</div>
         <div id="clockDisplay" class="clock-display">60:00</div>
         <div id="liveBanner" class="live-banner" onclick="handleBannerClick()">
-          <div id="liveBannerText" class="live-banner-text">New message from Game Master</div>
-          <span class="live-banner-cta">Open</span>
+          <div id="liveBannerText" class="live-banner-text" data-i18n="banner_gm_msg">New message from Game Master</div>
+          <span class="live-banner-cta" data-i18n="open_btn">Open</span>
         </div>
       </section>
 
       <!-- Right Column: Code Entry Console -->
       <section class="console-card">
         <div class="console-label">
-          <span>Enter Hint or Win Code</span>
-          <span id="codeModeLabel">Numeric Keypad</span>
+          <span data-i18n="enter_code_lbl">Enter Hint or Win Code</span>
+          <span id="codeModeLabel" data-i18n="numeric_keypad">Numeric Keypad</span>
         </div>
         <div class="code-input-row">
-          <div id="codeBox" class="code-box placeholder">Tap code below...</div>
-          <button class="inline-submit-btn" onclick="submitCode()">Submit</button>
+          <div id="codeBox" class="code-box placeholder" data-i18n="tap_code_ph">Tap code below...</div>
+          <button class="inline-submit-btn" onclick="submitCode()" data-i18n="submit_btn">Submit</button>
         </div>
         <div id="codeFeedback" class="code-feedback"></div>
         <div id="keypadContainer"></div>
@@ -628,15 +628,15 @@
     <!-- Bottom Action Dock (Clean 3-Button Layout) -->
     <footer class="dock">
       <button class="dock-btn" onclick="openInventoryModal()">
-        <span>🗂️ Clue Inventory</span>
+        <span>🗂️ <span data-i18n="dock_inventory">Clue Inventory</span></span>
         <span id="invBadge" class="dock-badge">0</span>
       </button>
       <button class="dock-btn primary" onclick="openChatModal()">
-        <span>💬 Ask Game Master</span>
+        <span>💬 <span data-i18n="dock_ask_gm">Ask Game Master</span></span>
         <span id="chatBadge" class="dock-badge" style="display:none;">0</span>
       </button>
       <button class="dock-btn" onclick="openToolsModal()">
-        <span>🧰 Room Tools</span>
+        <span>🧰 <span data-i18n="dock_tools">Room Tools</span></span>
       </button>
     </footer>
   </div>
@@ -646,16 +646,16 @@
     <div class="modal compact" style="max-width:680px;">
       <div class="modal-head">
         <div class="modal-title">
-          <span>🧰 Room Tools</span>
+          <span>🧰 <span data-i18n="dock_tools">Room Tools</span></span>
           <span class="mini-clock js-mini-clock">60:00</span>
         </div>
-        <button class="close-btn" onclick="closeModal('toolsModal')">Back to Timer</button>
+        <button class="close-btn" onclick="closeModal('toolsModal')" data-i18n="back_to_timer">Back to Timer</button>
       </div>
       <div class="modal-body">
         <div class="tools-grid">
           <button class="tool-tile" onclick="launchToolFromDrawer('NOTEPAD')">
             <span class="tool-tile-icon">📝</span>
-            <span class="tool-tile-name">Notepad</span>
+            <span class="tool-tile-name" data-i18n="tool_notepad">Notepad</span>
           </button>
           <button class="tool-tile" onclick="launchToolFromDrawer('LOCK_GUIDE')">
             <span class="tool-tile-icon">🔒</span>
@@ -671,39 +671,39 @@
           </button>
           <button id="phoneToolTile" class="tool-tile" style="display:none;" onclick="launchToolFromDrawer('PHONE')">
             <span class="tool-tile-icon">📱</span>
-            <span class="tool-tile-name">Phone</span>
+            <span class="tool-tile-name" data-i18n="tool_phone">Phone</span>
           </button>
           <button id="cameraToolTile" class="tool-tile" style="display:none;" onclick="launchToolFromDrawer('CAMERA')">
             <span class="tool-tile-icon">📷</span>
-            <span class="tool-tile-name">Camera</span>
+            <span class="tool-tile-name" data-i18n="tool_camera">Camera</span>
           </button>
           <button id="radioToolTile" class="tool-tile" style="display:none;" onclick="launchToolFromDrawer('RADIO')">
             <span class="tool-tile-icon">📻</span>
-            <span class="tool-tile-name">Radio</span>
+            <span class="tool-tile-name" data-i18n="tool_radio">Radio</span>
           </button>
           <button id="terminalToolTile" class="tool-tile" style="display:none;" onclick="launchToolFromDrawer('TERMINAL')">
             <span class="tool-tile-icon">💻</span>
-            <span class="tool-tile-name">Terminal</span>
+            <span class="tool-tile-name" data-i18n="tool_terminal">Terminal</span>
           </button>
           <button id="cipherToolTile" class="tool-tile" style="display:none;" onclick="launchToolFromDrawer('CIPHER')">
             <span class="tool-tile-icon">🔐</span>
-            <span class="tool-tile-name">Cipher</span>
+            <span class="tool-tile-name" data-i18n="tool_cipher">Cipher</span>
           </button>
           <button id="cctvToolTile" class="tool-tile" style="display:none;" onclick="launchToolFromDrawer('CCTV')">
             <span class="tool-tile-icon">📹</span>
-            <span class="tool-tile-name">CCTV</span>
+            <span class="tool-tile-name" data-i18n="tool_cctv">CCTV</span>
           </button>
           <button id="audioLabToolTile" class="tool-tile" style="display:none;" onclick="launchToolFromDrawer('AUDIO_LAB')">
             <span class="tool-tile-icon">🔊</span>
-            <span class="tool-tile-name">Audio Lab</span>
+            <span class="tool-tile-name" data-i18n="tool_audio_lab">Audio Lab</span>
           </button>
           <button id="mapToolTile" class="tool-tile" style="display:none;" onclick="launchToolFromDrawer('MAP')">
             <span class="tool-tile-icon">🗺️</span>
-            <span class="tool-tile-name">Blueprint</span>
+            <span class="tool-tile-name" data-i18n="tool_blueprint">Blueprint</span>
           </button>
           <button id="safeToolTile" class="tool-tile" style="display:none;" onclick="launchToolFromDrawer('SAFE')">
             <span class="tool-tile-icon">🧭</span>
-            <span class="tool-tile-name">Safe Dial</span>
+            <span class="tool-tile-name" data-i18n="tool_safe">Safe Dial</span>
           </button>
         </div>
       </div>
@@ -725,23 +725,23 @@
           <div class="a11y-label" data-i18n="a11y_language">Language / Translation</div>
           <div id="a11yLangRow" class="a11y-row"></div>
           <div id="a11yTranslateStatus" style="font-size:0.8rem;color:var(--muted);"></div>
-          <button type="button" class="a11y-btn" style="background:rgba(16,185,129,0.18);border-color:rgba(16,185,129,0.45);color:#6ee7b7;" onclick="closeModal('accessibilityModal'); openCameraModal('TRANSLATE');">📷 Snap & Translate Physical Clue</button>
+          <button type="button" class="a11y-btn" style="background:rgba(16,185,129,0.18);border-color:rgba(16,185,129,0.45);color:#6ee7b7;" onclick="closeModal('accessibilityModal'); openCameraModal('TRANSLATE');" data-i18n="a11y_snap_clue">📷 Snap & Translate Physical Clue</button>
         </div>
         <div class="a11y-section">
           <div class="a11y-label" data-i18n="a11y_color">Colorblind & Contrast Mode</div>
           <div class="a11y-row">
-            <button type="button" class="a11y-btn active" data-cm="default" onclick="setColorMode('default')">Default</button>
-            <button type="button" class="a11y-btn" data-cm="high-contrast" onclick="setColorMode('high-contrast')">High Contrast</button>
-            <button type="button" class="a11y-btn" data-cm="rg-safe" onclick="setColorMode('rg-safe')">Red-Green Friendly</button>
-            <button type="button" class="a11y-btn" data-cm="by-safe" onclick="setColorMode('by-safe')">Blue-Yellow Friendly</button>
+            <button type="button" class="a11y-btn active" data-cm="default" onclick="setColorMode('default')" data-i18n="cm_default">Default</button>
+            <button type="button" class="a11y-btn" data-cm="high-contrast" onclick="setColorMode('high-contrast')" data-i18n="cm_hc">High Contrast</button>
+            <button type="button" class="a11y-btn" data-cm="rg-safe" onclick="setColorMode('rg-safe')" data-i18n="cm_rg">Red-Green Friendly</button>
+            <button type="button" class="a11y-btn" data-cm="by-safe" onclick="setColorMode('by-safe')" data-i18n="cm_by">Blue-Yellow Friendly</button>
           </div>
         </div>
         <div class="a11y-section">
           <div class="a11y-label" data-i18n="a11y_text">Text Size</div>
           <div class="a11y-row">
-            <button type="button" class="a11y-btn active" data-ts="normal" onclick="setTextSize('normal')">Normal</button>
-            <button type="button" class="a11y-btn" data-ts="large" onclick="setTextSize('large')">Large</button>
-            <button type="button" class="a11y-btn" data-ts="xlarge" onclick="setTextSize('xlarge')">Extra Large</button>
+            <button type="button" class="a11y-btn active" data-ts="normal" onclick="setTextSize('normal')" data-i18n="ts_normal">Normal</button>
+            <button type="button" class="a11y-btn" data-ts="large" onclick="setTextSize('large')" data-i18n="ts_large">Large</button>
+            <button type="button" class="a11y-btn" data-ts="xlarge" onclick="setTextSize('xlarge')" data-i18n="ts_xlarge">Extra Large</button>
           </div>
         </div>
         <div class="a11y-section">
@@ -763,7 +763,7 @@
           <span id="genericToolTitle">Tool</span>
           <span class="mini-clock js-mini-clock">60:00</span>
         </div>
-        <button class="close-btn" onclick="MRTools.closeToolShell()">Back to Timer</button>
+        <button class="close-btn" onclick="MRTools.closeToolShell()" data-i18n="back_to_timer">Back to Timer</button>
       </div>
       <div class="modal-body" id="genericToolBody"></div>
     </div>
@@ -776,7 +776,7 @@
       <div class="brand-pill" id="videoFallbackBadge">MISSION VIDEO</div>
       <h2 id="videoFallbackTitle" style="font-family:'Bricolage Grotesque',sans-serif;font-size:2rem;"></h2>
       <p id="videoFallbackDesc" style="color:var(--muted);"></p>
-      <button class="activate-cta" onclick="finishActiveVideo()">Continue</button>
+      <button class="activate-cta" onclick="finishActiveVideo()" data-i18n="continue_btn">Continue</button>
     </div>
   </div>
 
@@ -785,17 +785,17 @@
     <div class="modal">
       <div class="modal-head">
         <div class="modal-title">
-          <span>🗂️ Clue Inventory</span>
+          <span>🗂️ <span data-i18n="dock_inventory">Clue Inventory</span></span>
           <span class="mini-clock js-mini-clock">60:00</span>
         </div>
-        <button class="close-btn" onclick="closeModal('inventoryModal')">Back to Timer</button>
+        <button class="close-btn" onclick="closeModal('inventoryModal')" data-i18n="back_to_timer">Back to Timer</button>
       </div>
       <div class="modal-body">
         <div class="tab-bar">
-          <button class="tab-pill active" id="invTabAll" onclick="setInvFilter('ALL')">All Unlocked</button>
-          <button class="tab-pill" id="invTabHints" onclick="setInvFilter('HINTS')">Hints</button>
-          <button class="tab-pill" id="invTabMedia" onclick="setInvFilter('MEDIA')">Evidence / Media</button>
-          <button class="tab-pill" id="invTabDiscoveries" onclick="setInvFilter('DISCOVERIES')">🔎 Discoveries</button>
+          <button class="tab-pill active" id="invTabAll" onclick="setInvFilter('ALL')" data-i18n="inv_all">All Unlocked</button>
+          <button class="tab-pill" id="invTabHints" onclick="setInvFilter('HINTS')" data-i18n="inv_hints">Hints</button>
+          <button class="tab-pill" id="invTabMedia" onclick="setInvFilter('MEDIA')" data-i18n="inv_media">Evidence / Media</button>
+          <button class="tab-pill" id="invTabDiscoveries" onclick="setInvFilter('DISCOVERIES')" data-i18n="inv_discoveries">🔎 Discoveries</button>
         </div>
         <div id="inventoryGrid" class="clue-grid"></div>
       </div>
@@ -810,7 +810,7 @@
           <span id="clueViewerTitle">Clue</span>
           <span class="mini-clock js-mini-clock">60:00</span>
         </div>
-        <button class="close-btn" onclick="closeClueViewer()">Close</button>
+        <button class="close-btn" onclick="closeClueViewer()" data-i18n="close_btn">Close</button>
       </div>
       <div class="modal-body" id="clueViewerBody"></div>
     </div>
@@ -821,27 +821,27 @@
     <div class="modal">
       <div class="modal-head">
         <div class="modal-title">
-          <span>📝 Session Notepad</span>
+          <span>📝 <span data-i18n="notepad_title">Session Notepad</span></span>
           <span class="mini-clock js-mini-clock">60:00</span>
         </div>
-        <button class="close-btn" onclick="closeModal('notepadModal')">Back to Timer</button>
+        <button class="close-btn" onclick="closeModal('notepadModal')" data-i18n="back_to_timer">Back to Timer</button>
       </div>
       <div class="modal-body">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
           <div class="tab-bar">
-            <button class="tab-pill active" id="padTabDraw" onclick="switchPadTab('DRAW')">✏️ Sketchpad</button>
-            <button class="tab-pill" id="padTabType" onclick="switchPadTab('TYPE')">⌨️ Typed Notes</button>
+            <button class="tab-pill active" id="padTabDraw" onclick="switchPadTab('DRAW')" data-i18n="pad_sketch">✏️ Sketchpad</button>
+            <button class="tab-pill" id="padTabType" onclick="switchPadTab('TYPE')" data-i18n="pad_typed">⌨️ Typed Notes</button>
           </div>
           <div id="drawControls" class="pad-toolbar">
             <button class="color-dot active" style="background:#ffffff;" onclick="setPenColor('#ffffff', this)"></button>
             <button class="color-dot" style="background:#ff555c;" onclick="setPenColor('#ff555c', this)"></button>
             <button class="color-dot" style="background:#fde047;" onclick="setPenColor('#fde047', this)"></button>
-            <button class="btn-sm" onclick="setPenEraser(this)">Eraser</button>
-            <button class="btn-sm crimson" onclick="clearSketchpad()">Clear Pad</button>
+            <button class="btn-sm" onclick="setPenEraser(this)" data-i18n="pad_eraser">Eraser</button>
+            <button class="btn-sm crimson" onclick="clearSketchpad()" data-i18n="pad_clear">Clear Pad</button>
           </div>
           <div id="typeControls" class="pad-toolbar" style="display:none;">
-            <button class="btn-sm crimson" onclick="openNotepadKeyboard()">+ Add / Edit Note</button>
-            <button class="btn-sm" onclick="clearTypedNotes()">Clear Notes</button>
+            <button class="btn-sm crimson" onclick="openNotepadKeyboard()" data-i18n="pad_add_note">+ Add / Edit Note</button>
+            <button class="btn-sm" onclick="clearTypedNotes()" data-i18n="pad_clear_notes">Clear Notes</button>
           </div>
         </div>
         <canvas id="sketchCanvas"></canvas>
@@ -855,18 +855,18 @@
     <div class="modal">
       <div class="modal-head">
         <div class="modal-title">
-          <span>💬 Game Master Chat</span>
+          <span>💬 <span data-i18n="chat_title">Game Master Chat</span></span>
           <span class="mini-clock js-mini-clock">60:00</span>
         </div>
-        <button class="close-btn" onclick="closeModal('chatModal')">Back to Timer</button>
+        <button class="close-btn" onclick="closeModal('chatModal')" data-i18n="back_to_timer">Back to Timer</button>
       </div>
       <div class="modal-body">
         <div id="chatList" class="chat-list"></div>
         <div>
-          <div style="font-size:0.78rem;color:var(--muted);text-transform:uppercase;margin-bottom:8px;font-weight:600;">Quick Messages (Tap to Send)</div>
+          <div style="font-size:0.78rem;color:var(--muted);text-transform:uppercase;margin-bottom:8px;font-weight:600;" data-i18n="quick_msgs_lbl">Quick Messages (Tap to Send)</div>
           <div id="playerQuickChats" class="quick-chat-grid"></div>
         </div>
-        <button class="dock-btn primary" style="justify-content:center;" onclick="openCustomChatKeyboard()">⌨️ Send Custom Message</button>
+        <button class="dock-btn primary" style="justify-content:center;" onclick="openCustomChatKeyboard()" data-i18n="send_custom_msg">⌨️ Send Custom Message</button>
       </div>
     </div>
   </div>
@@ -876,17 +876,17 @@
     <div class="modal">
       <div class="modal-head">
         <div class="modal-title">
-          <span>📱 Phone</span>
+          <span>📱 <span data-i18n="tool_phone">Phone</span></span>
           <span class="mini-clock js-mini-clock">60:00</span>
         </div>
-        <button class="close-btn" onclick="closePhoneModal()">Back to Timer</button>
+        <button class="close-btn" onclick="closePhoneModal()" data-i18n="back_to_timer">Back to Timer</button>
       </div>
       <div class="modal-body" style="gap:10px;">
         <div class="phone-status-bar">
           <span>📶 5G &nbsp;•&nbsp; Secure Carrier</span>
           <div style="display:flex;gap:6px;">
-            <button class="tab-pill active" id="phoneModeSmsBtn" style="padding:4px 12px;font-size:0.76rem;" onclick="switchPhoneMode('SMS')">💬 Messages</button>
-            <button class="tab-pill" id="phoneModeCallBtn" style="padding:4px 12px;font-size:0.76rem;" onclick="switchPhoneMode('CALL')">📞 Keypad / Call</button>
+            <button class="tab-pill active" id="phoneModeSmsBtn" style="padding:4px 12px;font-size:0.76rem;" onclick="switchPhoneMode('SMS')" data-i18n="phone_msgs">💬 Messages</button>
+            <button class="tab-pill" id="phoneModeCallBtn" style="padding:4px 12px;font-size:0.76rem;" onclick="switchPhoneMode('CALL')" data-i18n="phone_call">📞 Keypad / Call</button>
           </div>
           <span>🔋 94%</span>
         </div>
@@ -894,7 +894,7 @@
         <!-- Mode 1: Messages (SMS) -->
         <div id="phoneSmsView" class="phone-layout">
           <div class="phone-sidebar">
-            <button class="btn-sm crimson" style="width:100%;padding:10px;" onclick="startNewPhoneDraft()">✎ New Message</button>
+            <button class="btn-sm crimson" style="width:100%;padding:10px;" onclick="startNewPhoneDraft()" data-i18n="phone_new_msg">✎ New Message</button>
             <div id="phoneContactsList" style="display:flex;flex-direction:column;gap:8px;margin-top:6px;"></div>
           </div>
           <div class="phone-main">
@@ -993,12 +993,12 @@
       <!-- Top Floating HUD -->
       <div style="position:absolute;top:0;left:0;right:0;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(to bottom,rgba(0,0,0,0.72),transparent);pointer-events:none;z-index:10;">
         <div style="display:flex;align-items:center;gap:10px;background:rgba(15,15,20,0.72);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,0.16);border-radius:999px;padding:7px 14px;pointer-events:auto;">
-          <span style="font-weight:700;font-size:0.92rem;color:#fff;">📷 Camera</span>
+          <span style="font-weight:700;font-size:0.92rem;color:#fff;">📷 <span data-i18n="tool_camera">Camera</span></span>
           <span class="mini-clock js-mini-clock">60:00</span>
         </div>
         <div style="display:flex;align-items:center;gap:8px;pointer-events:auto;">
-          <button id="camTorchBtn" type="button" style="display:none;padding:9px 14px;border-radius:999px;border:1px solid rgba(255,255,255,0.22);background:rgba(15,15,20,0.76);backdrop-filter:blur(10px);color:#fff;font-weight:700;cursor:pointer;" onclick="toggleCameraTorch()">🔦 Light</button>
-          <button type="button" style="padding:9px 16px;border-radius:999px;border:1px solid rgba(255,255,255,0.22);background:rgba(15,15,20,0.76);backdrop-filter:blur(10px);color:#fff;font-weight:700;cursor:pointer;" onclick="closeCameraModal()">✕ Close</button>
+          <button id="camTorchBtn" type="button" style="display:none;padding:9px 14px;border-radius:999px;border:1px solid rgba(255,255,255,0.22);background:rgba(15,15,20,0.76);backdrop-filter:blur(10px);color:#fff;font-weight:700;cursor:pointer;" onclick="toggleCameraTorch()" data-i18n="cam_light">🔦 Light</button>
+          <button type="button" style="padding:9px 16px;border-radius:999px;border:1px solid rgba(255,255,255,0.22);background:rgba(15,15,20,0.76);backdrop-filter:blur(10px);color:#fff;font-weight:700;cursor:pointer;" onclick="closeCameraModal()" data-i18n="cam_close">✕ Close</button>
         </div>
       </div>
 
@@ -1008,7 +1008,7 @@
       <!-- Bottom Floating HUD -->
       <div style="position:absolute;bottom:0;left:0;right:0;padding:14px 18px;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;background:linear-gradient(to top,rgba(0,0,0,0.78),transparent);pointer-events:none;z-index:15;">
         <!-- Bottom-Left: Subtle Status Pill -->
-        <div id="cameraStatus" style="max-width:34%;font-size:0.8rem;line-height:1.35;color:rgba(255,255,255,0.88);background:rgba(15,15,20,0.68);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.14);border-radius:12px;padding:8px 12px;pointer-events:auto;">Point camera at clue.</div>
+        <div id="cameraStatus" style="max-width:34%;font-size:0.8rem;line-height:1.35;color:rgba(255,255,255,0.88);background:rgba(15,15,20,0.68);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.14);border-radius:12px;padding:8px 12px;pointer-events:auto;" data-i18n="cam_status_default">Use the menu at bottom-right to switch lenses, QR Scan, or Translate.</div>
 
         <!-- Bottom-Center: Snap & Translate Shutter Controls (Only visible in TRANSLATE mode) -->
         <div id="camTranslateBar" style="display:none;gap:8px;align-items:center;justify-content:center;pointer-events:auto;">
@@ -1016,19 +1016,19 @@
             <option value="es">🇪🇸 Español</option>
             <option value="he">🇮🇱 עברית</option>
           </select>
-          <button id="camSnapTranslateBtn" type="button" style="padding:11px 20px;border-radius:999px;border:2px solid rgba(255,255,255,0.3);background:#c81e25;color:#fff;font-weight:800;font-size:0.96rem;cursor:pointer;box-shadow:0 6px 20px rgba(200,30,37,0.55);" onclick="triggerSnapTranslate()">📸 Snap & Translate</button>
+          <button id="camSnapTranslateBtn" type="button" style="padding:11px 20px;border-radius:999px;border:2px solid rgba(255,255,255,0.3);background:#c81e25;color:#fff;font-weight:800;font-size:0.96rem;cursor:pointer;box-shadow:0 6px 20px rgba(200,30,37,0.55);" onclick="triggerSnapTranslate()" data-i18n="cam_snap_btn">📸 Snap & Translate</button>
         </div>
 
         <!-- Bottom-Right: Compact Floating Mode Selector Dropdown -->
         <div style="position:relative;pointer-events:auto;">
           <div id="camModeMenu" style="display:none;position:absolute;right:0;bottom:52px;min-width:205px;background:rgba(16,16,22,0.95);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,0.2);border-radius:14px;padding:6px;flex-direction:column;gap:4px;box-shadow:0 12px 32px rgba(0,0,0,0.75);z-index:25;">
-            <button type="button" class="tab-pill active" id="lensBtnNormal" style="width:100%;text-align:left;border-radius:10px;" onclick="selectCameraMode('NORMAL')">📷 Normal</button>
-            <button type="button" class="tab-pill" id="lensBtnRedTint" style="width:100%;text-align:left;border-radius:10px;" onclick="selectCameraMode('RED_TINT')">🔴 Red Lens</button>
-            <button type="button" class="tab-pill" id="lensBtnRedBW" style="width:100%;text-align:left;border-radius:10px;" onclick="selectCameraMode('RED_BW')">◐ Red High-Contrast</button>
-            <button type="button" class="tab-pill" id="lensBtnGreen" style="width:100%;text-align:left;border-radius:10px;" onclick="selectCameraMode('GREEN_BW')">🟢 Green Lens</button>
-            <button type="button" class="tab-pill" id="lensBtnBlue" style="width:100%;text-align:left;border-radius:10px;" onclick="selectCameraMode('BLUE_BW')">🔵 Blue Lens</button>
-            <button type="button" class="tab-pill" id="lensBtnQr" style="width:100%;text-align:left;border-radius:10px;" onclick="selectCameraMode('QR')">📱 QR Scan</button>
-            <button type="button" class="tab-pill" id="lensBtnTranslate" style="width:100%;text-align:left;border-radius:10px;" onclick="selectCameraMode('TRANSLATE')">🌐 Translate Text</button>
+            <button type="button" class="tab-pill active" id="lensBtnNormal" style="width:100%;text-align:left;border-radius:10px;" onclick="selectCameraMode('NORMAL')" data-i18n="cam_mode_normal">📷 Normal</button>
+            <button type="button" class="tab-pill" id="lensBtnRedTint" style="width:100%;text-align:left;border-radius:10px;" onclick="selectCameraMode('RED_TINT')" data-i18n="cam_mode_red">🔴 Red Lens</button>
+            <button type="button" class="tab-pill" id="lensBtnRedBW" style="width:100%;text-align:left;border-radius:10px;" onclick="selectCameraMode('RED_BW')" data-i18n="cam_mode_red_bw">◐ Red High-Contrast</button>
+            <button type="button" class="tab-pill" id="lensBtnGreen" style="width:100%;text-align:left;border-radius:10px;" onclick="selectCameraMode('GREEN_BW')" data-i18n="cam_mode_green">🟢 Green Lens</button>
+            <button type="button" class="tab-pill" id="lensBtnBlue" style="width:100%;text-align:left;border-radius:10px;" onclick="selectCameraMode('BLUE_BW')" data-i18n="cam_mode_blue">🔵 Blue Lens</button>
+            <button type="button" class="tab-pill" id="lensBtnQr" style="width:100%;text-align:left;border-radius:10px;" onclick="selectCameraMode('QR')" data-i18n="cam_mode_qr">📱 QR Scan</button>
+            <button type="button" class="tab-pill" id="lensBtnTranslate" style="width:100%;text-align:left;border-radius:10px;" onclick="selectCameraMode('TRANSLATE')" data-i18n="cam_mode_translate">🌐 Translate Text</button>
           </div>
           <button id="camModeDropdownBtn" type="button" onclick="toggleCameraModeMenu()" style="padding:10px 16px;border-radius:999px;border:1px solid rgba(255,255,255,0.26);background:rgba(15,15,20,0.82);backdrop-filter:blur(12px);color:#fff;font-weight:800;font-size:0.9rem;cursor:pointer;display:flex;align-items:center;gap:8px;white-space:nowrap;">
             <span id="camModeCurrentLabel">📷 Normal</span>
@@ -1656,6 +1656,8 @@
       var list = (ROOM_STATE && ROOM_STATE.unlockedHints) || [];
       var discoveries = (ROOM_STATE && ROOM_STATE.discoveries) || [];
 
+      var trFn = window.getTranslatedText || function (t) { return t; };
+      var uiT = window.uiT || function (k, fb) { return fb || k; };
       var cardsHtml = [];
 
       if (INV_FILTER !== 'DISCOVERIES') {
@@ -1667,25 +1669,25 @@
         filteredHints.forEach(function (item) {
           var isEvidence = item.countAsHint === false || item.clueType === 'VIDEO_CLUE' || item.clueType === 'AUDIO_CLUE' || item.clueType === 'IMAGE_CLUE' || item.clueType === 'EVIDENCE_IMAGE';
           var tagCls = isEvidence ? 'clue-tag media' : 'clue-tag';
-          var tagLbl = 'Hint • ' + item.code;
-          if (item.clueType === 'VIDEO_CLUE') tagLbl = 'Evidence Video';
-          else if (item.clueType === 'AUDIO_CLUE') tagLbl = 'Audio Clue';
-          else if (item.clueType === 'IMAGE_CLUE' || item.clueType === 'EVIDENCE_IMAGE' || (isEvidence && item.mediaUrl)) tagLbl = 'Evidence Photo';
-          else if (isEvidence) tagLbl = 'Evidence';
+          var tagLbl = uiT('inv_hint_tag', 'Hint') + ' • ' + item.code;
+          if (item.clueType === 'VIDEO_CLUE') tagLbl = uiT('inv_ev_video', 'Evidence Video');
+          else if (item.clueType === 'AUDIO_CLUE') tagLbl = uiT('inv_ev_audio', 'Audio Clue');
+          else if (item.clueType === 'IMAGE_CLUE' || item.clueType === 'EVIDENCE_IMAGE' || (isEvidence && item.mediaUrl)) tagLbl = uiT('inv_ev_photo', 'Evidence Photo');
+          else if (isEvidence) tagLbl = uiT('inv_ev', 'Evidence');
           var nextBtn = '';
           if (item.nextHintCode) {
             var nextUnlocked = list.some(function (x) { return x.code === item.nextHintCode; });
             if (!nextUnlocked) {
-              nextBtn = '<button class="btn-sm crimson" onclick="submitCode(\'' + MRTimer.escapeHtml(item.nextHintCode) + '\')">Unlock Next Hint (' + MRTimer.escapeHtml(item.nextHintCode) + ') →</button>';
+              nextBtn = '<button class="btn-sm crimson" onclick="submitCode(\'' + MRTimer.escapeHtml(item.nextHintCode) + '\')">' + MRTimer.escapeHtml(uiT('inv_unlock_next', 'Unlock Next Hint')) + ' (' + MRTimer.escapeHtml(item.nextHintCode) + ') →</button>';
             }
           }
           cardsHtml.push(
             '<div class="clue-card">' +
               '<span class="' + tagCls + '">' + MRTimer.escapeHtml(tagLbl) + '</span>' +
-              '<h3>' + MRTimer.escapeHtml(item.title) + '</h3>' +
-              '<p style="white-space:pre-line;">' + MRTimer.escapeHtml(item.textContent || 'Tap View to inspect this clue.') + '</p>' +
+              '<h3>' + MRTimer.escapeHtml(trFn(item.title)) + '</h3>' +
+              '<p style="white-space:pre-line;">' + MRTimer.escapeHtml(item.textContent ? trFn(item.textContent) : uiT('inv_tap_view', 'Tap View to inspect this clue.')) + '</p>' +
               '<div class="clue-actions">' +
-                '<button class="btn-sm" onclick="viewInventoryCode(\'' + MRTimer.escapeHtml(item.code) + '\')">View Clue</button>' +
+                '<button class="btn-sm" onclick="viewInventoryCode(\'' + MRTimer.escapeHtml(item.code) + '\')">' + MRTimer.escapeHtml(uiT('inv_view_clue', 'View Clue')) + '</button>' +
                 nextBtn +
               '</div></div>'
           );
@@ -1696,11 +1698,11 @@
         discoveries.forEach(function (d, idx) {
           cardsHtml.push(
             '<div class="clue-card">' +
-              '<span class="clue-tag discovery">🔎 ' + MRTimer.escapeHtml(d.toolName || 'Discovery') + '</span>' +
-              '<h3>' + MRTimer.escapeHtml(d.title) + '</h3>' +
-              '<p style="white-space:pre-line;">' + MRTimer.escapeHtml(d.textContent || 'Tap View to inspect this discovery.') + '</p>' +
+              '<span class="clue-tag discovery">🔎 ' + MRTimer.escapeHtml(trFn(d.toolName || 'Discovery')) + '</span>' +
+              '<h3>' + MRTimer.escapeHtml(trFn(d.title)) + '</h3>' +
+              '<p style="white-space:pre-line;">' + MRTimer.escapeHtml(d.textContent ? trFn(d.textContent) : uiT('inv_tap_view', 'Tap View to inspect this discovery.')) + '</p>' +
               '<div class="clue-actions">' +
-                '<button class="btn-sm" onclick="viewDiscoveryIndex(' + idx + ')">View Discovery</button>' +
+                '<button class="btn-sm" onclick="viewDiscoveryIndex(' + idx + ')">' + MRTimer.escapeHtml(uiT('inv_view_disc', 'View Discovery')) + '</button>' +
               '</div></div>'
           );
         });
@@ -1708,9 +1710,9 @@
 
       if (!cardsHtml.length) {
         var emptyMsg = INV_FILTER === 'DISCOVERIES'
-          ? 'No tool discoveries yet. Solved puzzles from Terminal, Safe, Radio, Blueprint, CCTV, and Phone appear here automatically!'
-          : 'No clues unlocked yet. Enter a hint code or evidence code on the keypad, or solve a Room Tool puzzle!';
-        grid.innerHTML = '<p style="color:var(--muted);grid-column:1/-1;">' + emptyMsg + '</p>';
+          ? uiT('inv_empty_disc', 'No tool discoveries yet. Solved puzzles from Terminal, Safe, Radio, Blueprint, CCTV, and Phone appear here automatically!')
+          : uiT('inv_empty_all', 'No clues unlocked yet. Enter a hint code or evidence code on the keypad, or solve a Room Tool puzzle!');
+        grid.innerHTML = '<p style="color:var(--muted);grid-column:1/-1;">' + MRTimer.escapeHtml(emptyMsg) + '</p>';
         return;
       }
 
@@ -1736,7 +1738,8 @@
     }
 
     async function openClueViewer(item) {
-      document.getElementById('clueViewerTitle').textContent = item.title;
+      var trFn = window.getTranslatedText || function (t) { return t; };
+      document.getElementById('clueViewerTitle').textContent = trFn(item.title);
       var body = document.getElementById('clueViewerBody');
       var html = '';
 
@@ -1750,7 +1753,7 @@
       }
 
       if (item.textContent) {
-        html += '<p style="font-size:1.05rem;line-height:1.55;color:#ececf4;white-space:pre-line;">' + MRTimer.escapeHtml(item.textContent) + '</p>';
+        html += '<p style="font-size:1.05rem;line-height:1.55;color:#ececf4;white-space:pre-line;">' + MRTimer.escapeHtml(trFn(item.textContent)) + '</p>';
       }
 
       if (item.nextHintCode) {
@@ -1906,8 +1909,9 @@
     function renderPlayerQuickChats() {
       var box = document.getElementById('playerQuickChats');
       var list = (MASTER_CONFIG.quickChats || []).filter(function (c) { return c.role === 'PLAYER'; });
+      var trFn = window.getTranslatedText || function (t) { return t; };
       box.innerHTML = list.map(function (c, idx) {
-        return '<button class="quick-chip" onclick="sendPlayerQuickChat(' + idx + ')">' + MRTimer.escapeHtml(c.label) + '</button>';
+        return '<button class="quick-chip" onclick="sendPlayerQuickChat(' + idx + ')">' + MRTimer.escapeHtml(trFn(c.label)) + '</button>';
       }).join('');
     }
     function openChatModal() {
@@ -2324,8 +2328,18 @@
       vid.style.filter = map[mode] || 'none';
       vid.style.webkitFilter = map[mode] || 'none';
 
+      var uiT = window.uiT || function (k, fb) { return fb || k; };
+      var modeKeyMap = {
+        NORMAL: 'cam_mode_normal',
+        RED_TINT: 'cam_mode_red',
+        RED_BW: 'cam_mode_red_bw',
+        GREEN_BW: 'cam_mode_green',
+        BLUE_BW: 'cam_mode_blue',
+        QR: 'cam_mode_qr',
+        TRANSLATE: 'cam_mode_translate'
+      };
       var lbl = document.getElementById('camModeCurrentLabel');
-      if (lbl) lbl.textContent = CAM_MODE_LABELS[mode] || '📷 Normal';
+      if (lbl) lbl.textContent = uiT(modeKeyMap[mode] || 'cam_mode_normal', CAM_MODE_LABELS[mode] || '📷 Normal');
 
       var ids = {
         NORMAL: 'lensBtnNormal',
@@ -2352,11 +2366,12 @@
         if (sel && window.CURRENT_LANG && window.CURRENT_LANG !== 'en') {
           sel.value = window.CURRENT_LANG;
         }
-        if (status) status.textContent = 'Aim at printed text & tap Snap & Translate.';
+        if (status) status.textContent = uiT('cam_status_translate', 'Aim at printed text & tap Snap & Translate.');
       } else if (mode === 'QR' && window.MRTools) {
         MRTools.startQrScan();
+        if (status) status.textContent = uiT('cam_status_qr', 'Hold any prop QR code steady inside the frame...');
       } else if (status) {
-        status.textContent = 'Use the menu at bottom-right to switch lenses, QR Scan, or Translate.';
+        status.textContent = uiT('cam_status_default', 'Use the menu at bottom-right to switch lenses, QR Scan, or Translate.');
       }
     }
 
@@ -2702,22 +2717,118 @@
       en: {
         a11y_title: 'Accessibility & Language', a11y_language: 'Language / Translation',
         a11y_color: 'Colorblind & Contrast Mode', a11y_text: 'Text Size',
-        a11y_comfort: 'Motion & Visual Sound Alerts', back_to_timer: 'Back to Timer',
-        tool_lock_guide: 'Lock Guide', tool_calculator: 'Calculator', tool_glossary: 'Glossary'
+        a11y_comfort: 'Motion & Visual Sound Alerts', a11y_snap_clue: '📷 Snap & Translate Physical Clue',
+        cm_default: 'Default', cm_hc: 'High Contrast', cm_rg: 'Red-Green Friendly', cm_by: 'Blue-Yellow Friendly',
+        ts_normal: 'Normal', ts_large: 'Large', ts_xlarge: 'Extra Large',
+        back_to_timer: 'Back to Timer', close_btn: 'Close', continue_btn: 'Continue', open_btn: 'Open',
+        banner_gm_msg: 'New message from Game Master', enter_code_lbl: 'Enter Hint or Win Code',
+        numeric_keypad: 'Numeric Keypad', tap_code_ph: 'Tap code below...', submit_btn: 'Submit',
+        dock_inventory: 'Clue Inventory', dock_ask_gm: 'Ask Game Master', dock_tools: 'Room Tools',
+        tool_notepad: 'Notepad', tool_lock_guide: 'Lock Guide', tool_calculator: 'Calculator',
+        tool_glossary: 'Glossary', tool_phone: 'Phone', tool_camera: 'Camera', tool_radio: 'Radio',
+        tool_terminal: 'Terminal', tool_cipher: 'Cipher', tool_cctv: 'CCTV',
+        tool_audio_lab: 'Audio Lab', tool_blueprint: 'Blueprint', tool_safe: 'Safe Dial',
+        inv_all: 'All Unlocked', inv_hints: 'Hints', inv_media: 'Evidence / Media', inv_discoveries: '🔎 Discoveries',
+        inv_hint_tag: 'Hint', inv_ev_video: 'Evidence Video', inv_ev_audio: 'Audio Clue', inv_ev_photo: 'Evidence Photo', inv_ev: 'Evidence',
+        inv_unlock_next: 'Unlock Next Hint', inv_tap_view: 'Tap View to inspect this clue.',
+        inv_view_clue: 'View Clue', inv_view_disc: 'View Discovery',
+        inv_empty_all: 'No clues unlocked yet. Enter a hint code or evidence code on the keypad, or solve a Room Tool puzzle!',
+        inv_empty_disc: 'No tool discoveries yet. Solved puzzles from Terminal, Safe, Radio, Blueprint, CCTV, and Phone appear here automatically!',
+        notepad_title: 'Session Notepad', pad_sketch: '✏️ Sketchpad', pad_typed: '⌨️ Typed Notes',
+        pad_eraser: 'Eraser', pad_clear: 'Clear Pad', pad_add_note: '+ Add / Edit Note', pad_clear_notes: 'Clear Notes',
+        chat_title: 'Game Master Chat', quick_msgs_lbl: 'Quick Messages (Tap to Send)', send_custom_msg: '⌨️ Send Custom Message',
+        phone_msgs: '💬 Messages', phone_call: '📞 Keypad / Call', phone_new_msg: '✎ New Message',
+        cam_light: '🔦 Light', cam_close: '✕ Close', cam_snap_btn: '📸 Snap & Translate',
+        cam_mode_normal: '📷 Normal', cam_mode_red: '🔴 Red Lens', cam_mode_red_bw: '◐ Red High-Contrast',
+        cam_mode_green: '🟢 Green Lens', cam_mode_blue: '🔵 Blue Lens', cam_mode_qr: '📱 QR Scan', cam_mode_translate: '🌐 Translate Text',
+        cam_status_default: 'Use the menu at bottom-right to switch lenses, QR Scan, or Translate.',
+        cam_status_translate: 'Aim at printed text & tap Snap & Translate.',
+        cam_status_qr: 'Hold any prop QR code steady inside the frame...',
+        lock_pick_prompt: 'Tap the lock that matches the one in your room to see how to open it.',
+        lock_badge_video: '🎬 Video Guide', lock_badge_image: '🖼️ Visual Guide', lock_badge_steps: '📋 Step Guide',
+        lock_replay: '🔄 Replay', lock_sound_off: '🔇 Sound Off', lock_sound_on: '🔊 Sound On',
+        lock_tap_zoom: '🔍 Tap image to expand full-screen', lock_how_to: 'How to Open',
+        lock_pro_tip: '💡 Pro Tip', lock_all_btn: '← All Locks'
       },
       es: {
         a11y_title: 'Accesibilidad e Idioma', a11y_language: 'Idioma / Traducción',
         a11y_color: 'Modo Daltonismo y Contraste', a11y_text: 'Tamaño de Texto',
-        a11y_comfort: 'Movimiento y Alertas Visuales', back_to_timer: 'Volver al Temporizador',
-        tool_lock_guide: 'Guía de Candados', tool_calculator: 'Calculadora', tool_glossary: 'Glosario'
+        a11y_comfort: 'Movimiento y Alertas Visuales', a11y_snap_clue: '📷 Fotografiar y Traducir Pista Física',
+        cm_default: 'Predeterminado', cm_hc: 'Alto Contraste', cm_rg: 'Rojo-Verde', cm_by: 'Azul-Amarillo',
+        ts_normal: 'Normal', ts_large: 'Grande', ts_xlarge: 'Muy Grande',
+        back_to_timer: 'Volver al Reloj', close_btn: 'Cerrar', continue_btn: 'Continuar', open_btn: 'Abrir',
+        banner_gm_msg: 'Nuevo mensaje del Game Master', enter_code_lbl: 'Ingresa Código de Pista o Victoria',
+        numeric_keypad: 'Teclado Numérico', tap_code_ph: 'Toca el código abajo...', submit_btn: 'Enviar',
+        dock_inventory: 'Inventario de Pistas', dock_ask_gm: 'Preguntar al GM', dock_tools: 'Herramientas',
+        tool_notepad: 'Bloc de Notas', tool_lock_guide: 'Guía de Candados', tool_calculator: 'Calculadora',
+        tool_glossary: 'Glosario', tool_phone: 'Teléfono', tool_camera: 'Cámara', tool_radio: 'Radio',
+        tool_terminal: 'Terminal', tool_cipher: 'Cifrado', tool_cctv: 'Cámaras CCTV',
+        tool_audio_lab: 'Lab. de Audio', tool_blueprint: 'Mapa / Plano', tool_safe: 'Caja Fuerte',
+        inv_all: 'Todo Desbloqueado', inv_hints: 'Pistas', inv_media: 'Evidencia / Medios', inv_discoveries: '🔎 Hallazgos',
+        inv_hint_tag: 'Pista', inv_ev_video: 'Video de Evidencia', inv_ev_audio: 'Pista de Audio', inv_ev_photo: 'Foto de Evidencia', inv_ev: 'Evidencia',
+        inv_unlock_next: 'Desbloquear Siguiente Pista', inv_tap_view: 'Toca Ver para inspeccionar esta pista.',
+        inv_view_clue: 'Ver Pista', inv_view_disc: 'Ver Hallazgo',
+        inv_empty_all: 'Aún no hay pistas desbloqueadas. Ingresa un código en el teclado o resuelve una herramienta.',
+        inv_empty_disc: 'Aún no hay hallazgos. Los acertijos resueltos en Terminal, Caja Fuerte, Radio, Mapa, CCTV y Teléfono aparecerán aquí.',
+        notepad_title: 'Bloc de Notas', pad_sketch: '✏️ Dibujo', pad_typed: '⌨️ Notas Escritas',
+        pad_eraser: 'Borrador', pad_clear: 'Limpiar', pad_add_note: '+ Agregar / Editar Nota', pad_clear_notes: 'Borrar Notas',
+        chat_title: 'Chat con Game Master', quick_msgs_lbl: 'Mensajes Rápidos (Toca para Enviar)', send_custom_msg: '⌨️ Enviar Mensaje Personalizado',
+        phone_msgs: '💬 Mensajes', phone_call: '📞 Llamar', phone_new_msg: '✎ Nuevo Mensaje',
+        cam_light: '🔦 Luz', cam_close: '✕ Cerrar', cam_snap_btn: '📸 Capturar y Traducir',
+        cam_mode_normal: '📷 Normal', cam_mode_red: '🔴 Lente Rojo', cam_mode_red_bw: '◐ Rojo Alto Contraste',
+        cam_mode_green: '🟢 Lente Verde', cam_mode_blue: '🔵 Lente Azul', cam_mode_qr: '📱 Escanear QR', cam_mode_translate: '🌐 Traducir Texto',
+        cam_status_default: 'Usa el menú abajo a la derecha para cambiar lentes, QR o Traducir.',
+        cam_status_translate: 'Apunta al texto impreso y toca Capturar y Traducir.',
+        cam_status_qr: 'Mantén cualquier código QR dentro del marco...',
+        lock_pick_prompt: 'Toca el candado que coincida con el de tu sala para ver cómo abrirlo.',
+        lock_badge_video: '🎬 Guía en Video', lock_badge_image: '🖼️ Guía Visual', lock_badge_steps: '📋 Guía por Pasos',
+        lock_replay: '🔄 Repetir', lock_sound_off: '🔇 Sin Sonido', lock_sound_on: '🔊 Con Sonido',
+        lock_tap_zoom: '🔍 Toca la imagen para ampliar', lock_how_to: 'Cómo Abrir',
+        lock_pro_tip: '💡 Consejo Clave', lock_all_btn: '← Todos los Candados'
       },
       he: {
         a11y_title: 'נגישות ושפה', a11y_language: 'שפה / תרגום',
-        a11y_color: 'מצב עיוורון צבעים וניגודיות', a11y_text: 'גודל טקסט',
-        a11y_comfort: 'תנועה והתראות חזותיות', back_to_timer: 'חזרה לטיימר',
-        tool_lock_guide: 'מדריך מנעולים', tool_calculator: 'מחשבון', tool_glossary: 'מילון מונחים'
+        a11y_color: 'עיוורון צבעים וניגודיות', a11y_text: 'גודל טקסט',
+        a11y_comfort: 'תנועה והתראות חזותיות', a11y_snap_clue: '📷 צלם ותרגם רמז פיזי',
+        cm_default: 'ברירת מחדל', cm_hc: 'ניגודיות גבוהה', cm_rg: 'אדום-ירוק', cm_by: 'כחול-צהוב',
+        ts_normal: 'רגיל', ts_large: 'גדול', ts_xlarge: 'גדול מאוד',
+        back_to_timer: 'חזרה לטיימר', close_btn: 'סגור', continue_btn: 'המשך', open_btn: 'פתח',
+        banner_gm_msg: 'הודעה חדשה ממפעיל החדר', enter_code_lbl: 'הזן קוד רמז או קוד ניצחון',
+        numeric_keypad: 'מקלדת מספרים', tap_code_ph: 'הקש קוד למטה...', submit_btn: 'שלח',
+        dock_inventory: 'מלאי רמזים', dock_ask_gm: 'שאל את המפעיל', dock_tools: 'כלי חדר',
+        tool_notepad: 'פנקס', tool_lock_guide: 'מדריך מנעולים', tool_calculator: 'מחשבון',
+        tool_glossary: 'מילון מונחים', tool_phone: 'טלפון', tool_camera: 'מצלמה', tool_radio: 'רדיו',
+        tool_terminal: 'מסוף', tool_cipher: 'צופן', tool_cctv: 'מצלמות אבטחה',
+        tool_audio_lab: 'מעבדת שמע', tool_blueprint: 'מפה / שרטוט', tool_safe: 'כספת',
+        inv_all: 'הכל פתוח', inv_hints: 'רמזים', inv_media: 'ראיות / מדיה', inv_discoveries: '🔎 ממצאים',
+        inv_hint_tag: 'רמז', inv_ev_video: 'וידאו ראיה', inv_ev_audio: 'רמז שמע', inv_ev_photo: 'תמונת ראיה', inv_ev: 'ראיה',
+        inv_unlock_next: 'פתח רמז הבא', inv_tap_view: 'הקש לצפייה ברמז.',
+        inv_view_clue: 'צפה ברמז', inv_view_disc: 'צפה בממצא',
+        inv_empty_all: 'עדיין אין רמזים פתוחים. הזן קוד במקלדת או פתור כלי בחדר!',
+        inv_empty_disc: 'עדיין אין ממצאים. חידות שנפתרו במסוף, כספת, רדיו, מפה, מצלמות וטלפון יופיעו כאן.',
+        notepad_title: 'פנקס החדר', pad_sketch: '✏️ ציור', pad_typed: '⌨️ הערות כתובות',
+        pad_eraser: 'מחק', pad_clear: 'נקה לוח', pad_add_note: '+ הוסף / ערוך הערה', pad_clear_notes: 'נקה הערות',
+        chat_title: 'צ׳אט עם המפעיל', quick_msgs_lbl: 'הודעות מהירות (הקש לשליחה)', send_custom_msg: '⌨️ שלח הודעה מותאמת',
+        phone_msgs: '💬 הודעות', phone_call: '📞 חיוג / שיחה', phone_new_msg: '✎ הודעה חדשה',
+        cam_light: '🔦 פנס', cam_close: '✕ סגור', cam_snap_btn: '📸 צלם ותרגם',
+        cam_mode_normal: '📷 רגיל', cam_mode_red: '🔴 עדשה אדומה', cam_mode_red_bw: '◐ אדום ניגודיות גבוהה',
+        cam_mode_green: '🟢 עדשה ירוקה', cam_mode_blue: '🔵 עדשה כחולה', cam_mode_qr: '📱 סריקת QR', cam_mode_translate: '🌐 תרגום טקסט',
+        cam_status_default: 'השתמש בתפריט למטה מימין כדי להחליף עדשות, QR או תרגום.',
+        cam_status_translate: 'כוון לטקסט מודפס והקש צלם ותרגם.',
+        cam_status_qr: 'החזק קוד QR יציב בתוך המסגרת...',
+        lock_pick_prompt: 'הקש על המנעול שמתאים למנעול שבחדר כדי לראות איך לפתוח אותו.',
+        lock_badge_video: '🎬 מדריך וידאו', lock_badge_image: '🖼️ מדריך חזותי', lock_badge_steps: '📋 מדריך שלבים',
+        lock_replay: '🔄 נגן שוב', lock_sound_off: '🔇 ללא קול', lock_sound_on: '🔊 עם קול',
+        lock_tap_zoom: '🔍 הקש על התמונה להגדלה', lock_how_to: 'איך לפתוח',
+        lock_pro_tip: '💡 טיפ חשוב', lock_all_btn: '← כל המנעולים'
       }
     };
+
+    function uiT(key, fallback) {
+      var dict = UI_I18N[window.CURRENT_LANG] || UI_I18N.en;
+      return dict[key] || UI_I18N.en[key] || fallback || key;
+    }
+    window.uiT = uiT;
 
     function getTranslatedText(raw) {
       var s = String(raw || '');
@@ -2779,18 +2890,42 @@
         return;
       }
 
-      if (stEl) stEl.textContent = 'Translating room content...';
+      if (stEl) stEl.textContent = 'Translating room hints, lock guides, glossary & quick chats...';
       var batch = [];
+      var curRid = CURRENT_ROOM ? CURRENT_ROOM.roomId : '';
+      (MASTER_CONFIG.hints || []).forEach(function (h) {
+        if (!curRid || h.roomId === curRid) {
+          if (h.title) batch.push(h.title);
+          if (h.textContent) batch.push(h.textContent);
+        }
+      });
+      ((ROOM_STATE && ROOM_STATE.unlockedHints) || []).forEach(function (h) {
+        if (h.title) batch.push(h.title);
+        if (h.textContent) batch.push(h.textContent);
+      });
+      ((ROOM_STATE && ROOM_STATE.discoveries) || []).forEach(function (d) {
+        if (d.toolName) batch.push(d.toolName);
+        if (d.title) batch.push(d.title);
+        if (d.textContent) batch.push(d.textContent);
+      });
+      (MASTER_CONFIG.lockGuides || []).forEach(function (g) {
+        if (g.lockName) batch.push(g.lockName);
+        if (g.stepByStepText) batch.push(g.stepByStepText);
+        if (g.proTip) batch.push(g.proTip);
+      });
       (MASTER_CONFIG.glossary || []).forEach(function (g) {
         if (g.term) batch.push(g.term);
         if (g.definition) batch.push(g.definition);
         if (g.category) batch.push(g.category);
       });
+      (MASTER_CONFIG.quickChats || []).forEach(function (c) {
+        if (c.role === 'PLAYER' && c.label) batch.push(c.label);
+      });
       ((ROOM_STATE && ROOM_STATE.chatMessages) || []).forEach(function (m) {
         if (m.sender === 'MASTER' && m.text) batch.push(m.text);
       });
       await translateDynamicTexts(batch);
-      if (stEl) stEl.textContent = 'Translated to ' + (LANG_LABELS[window.CURRENT_LANG] || window.CURRENT_LANG.toUpperCase()) + '. Live GM chat will also auto-translate!';
+      if (stEl) stEl.textContent = 'Translated to ' + (LANG_LABELS[window.CURRENT_LANG] || window.CURRENT_LANG.toUpperCase()) + '. Hints, Lock Guides, Glossary & live GM chat are ready!';
       renderInventory();
       renderChatList();
       renderPlayerQuickChats();

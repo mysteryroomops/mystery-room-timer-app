@@ -852,6 +852,8 @@
   function openLockGuidesTool() {
     var cfg = HOST.getConfig();
     var room = HOST.getRoom();
+    var trFn = global.getTranslatedText || function (t) { return t; };
+    var uiT = global.uiT || function (k, fb) { return fb || k; };
     var roomIdLower = String(room.roomId || '').trim().toLowerCase();
     var allGuides = (cfg.lockGuides || []).filter(function (g) {
       var rids = Array.isArray(g.roomIds) && g.roomIds.length ? g.roomIds : ['ALL'];
@@ -863,20 +865,21 @@
       '<div style="display:flex;flex-direction:column;gap:14px;height:100%;">' +
         '<div id="lockGuideGridView" style="display:flex;flex-direction:column;gap:12px;">' +
           (allGuides.length
-            ? '<div style="font-size:0.9rem;color:var(--muted);">Tap the lock that matches the one in your room to see how to open it.</div>' +
+            ? '<div style="font-size:0.9rem;color:var(--muted);">' + global.MRTimer.escapeHtml(uiT('lock_pick_prompt', 'Tap the lock that matches the one in your room to see how to open it.')) + '</div>' +
               '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;">' +
               allGuides.map(function (g, idx) {
                 var thumb = g.thumbnailUrl || (g.mediaType === 'IMAGE' ? g.mediaUrl : '');
-                var badge = g.mediaType === 'VIDEO' ? '🎬 Video Guide' : (g.mediaType === 'IMAGE' ? '🖼️ Visual Guide' : '📋 Step Guide');
+                var badge = g.mediaType === 'VIDEO' ? uiT('lock_badge_video', '🎬 Video Guide') : (g.mediaType === 'IMAGE' ? uiT('lock_badge_image', '🖼️ Visual Guide') : uiT('lock_badge_steps', '📋 Step Guide'));
+                var lockTitle = trFn(g.lockName);
                 var thumbHtml = thumb
-                  ? '<img src="' + global.MRTimer.escapeHtml(thumb) + '" alt="' + global.MRTimer.escapeHtml(g.lockName) + '" style="width:100%;height:100%;object-fit:cover;display:block;" />'
+                  ? '<img src="' + global.MRTimer.escapeHtml(thumb) + '" alt="' + global.MRTimer.escapeHtml(lockTitle) + '" style="width:100%;height:100%;object-fit:cover;display:block;" />'
                   : '<div style="font-size:2.4rem;line-height:1;">🔒</div>';
                 return '<button type="button" onclick="MRTools._openLockDetail(' + idx + ')" ' +
                   'style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.14);border-radius:16px;padding:10px;cursor:pointer;display:flex;flex-direction:column;gap:10px;text-align:left;color:#fff;transition:transform .12s,border-color .12s;">' +
                   '<div style="width:100%;height:112px;border-radius:11px;overflow:hidden;background:rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;">' + thumbHtml + '</div>' +
                   '<div style="display:flex;flex-direction:column;gap:4px;padding:0 2px;">' +
-                    '<div style="font-size:1rem;font-weight:700;color:#fff;line-height:1.25;">' + global.MRTimer.escapeHtml(g.lockName) + '</div>' +
-                    '<div style="font-size:0.76rem;color:var(--muted);font-weight:600;">' + badge + '</div>' +
+                    '<div style="font-size:1rem;font-weight:700;color:#fff;line-height:1.25;">' + global.MRTimer.escapeHtml(lockTitle) + '</div>' +
+                    '<div style="font-size:0.76rem;color:var(--muted);font-weight:600;">' + global.MRTimer.escapeHtml(badge) + '</div>' +
                   '</div>' +
                 '</button>';
               }).join('') +
@@ -906,7 +909,7 @@
       ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;gap:14px;';
       ov.onclick = function () { ov.remove(); };
       ov.innerHTML =
-        '<div style="font-size:1rem;font-weight:700;color:#fff;">' + global.MRTimer.escapeHtml(title || 'Lock Diagram') + ' — Tap anywhere to close</div>' +
+        '<div style="font-size:1rem;font-weight:700;color:#fff;">' + global.MRTimer.escapeHtml(title || 'Lock Diagram') + '</div>' +
         '<img src="' + global.MRTimer.escapeHtml(src) + '" style="max-width:95vw;max-height:82vh;object-fit:contain;border-radius:12px;border:1px solid rgba(255,255,255,0.2);" />';
       document.body.appendChild(ov);
     };
@@ -924,7 +927,7 @@
       var btn = document.getElementById('lockGuideMuteBtn');
       if (!v) return;
       v.muted = !v.muted;
-      if (btn) btn.textContent = v.muted ? '🔇 Sound Off' : '🔊 Sound On';
+      if (btn) btn.textContent = v.muted ? uiT('lock_sound_off', '🔇 Sound Off') : uiT('lock_sound_on', '🔊 Sound On');
     };
 
     global.MRTools._openLockDetail = async function (idx) {
@@ -940,8 +943,11 @@
         try { resolvedMedia = await global.MRTimer.resolveCachedMediaUrl(resolvedMedia); } catch (e) {}
       }
 
+      var lockTitle = trFn(g.lockName);
+      var stepsTxt = g.stepByStepText ? trFn(g.stepByStepText) : '';
+      var tipTxt = g.proTip ? trFn(g.proTip) : '';
       var hasMedia = Boolean(resolvedMedia && (g.mediaType === 'VIDEO' || g.mediaType === 'IMAGE'));
-      var hasText = Boolean((g.stepByStepText && g.stepByStepText.trim()) || (g.proTip && g.proTip.trim()));
+      var hasText = Boolean((stepsTxt && stepsTxt.trim()) || (tipTxt && tipTxt.trim()));
 
       var mediaHtml = '';
       if (g.mediaType === 'VIDEO' && resolvedMedia) {
@@ -950,35 +956,35 @@
             '<video id="lockGuideVideoEl" src="' + global.MRTimer.escapeHtml(resolvedMedia) + '" autoplay loop muted playsinline controls ' +
               'style="width:100%;max-height:320px;border-radius:10px;background:#000;object-fit:contain;"></video>' +
             '<div style="display:flex;gap:10px;flex-wrap:wrap;">' +
-              '<button type="button" onclick="MRTools._replayLockVideo()" style="flex:1;min-width:120px;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#fff;font-weight:700;cursor:pointer;">🔄 Replay</button>' +
-              '<button id="lockGuideMuteBtn" type="button" onclick="MRTools._toggleLockMute()" style="flex:1;min-width:120px;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#fff;font-weight:700;cursor:pointer;">🔇 Sound Off</button>' +
+              '<button type="button" onclick="MRTools._replayLockVideo()" style="flex:1;min-width:120px;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#fff;font-weight:700;cursor:pointer;">' + global.MRTimer.escapeHtml(uiT('lock_replay', '🔄 Replay')) + '</button>' +
+              '<button id="lockGuideMuteBtn" type="button" onclick="MRTools._toggleLockMute()" style="flex:1;min-width:120px;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#fff;font-weight:700;cursor:pointer;">' + global.MRTimer.escapeHtml(uiT('lock_sound_off', '🔇 Sound Off')) + '</button>' +
             '</div>' +
           '</div>';
       } else if (g.mediaType === 'IMAGE' && resolvedMedia) {
         mediaHtml =
           '<div style="display:flex;flex-direction:column;gap:8px;background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.12);border-radius:14px;padding:12px;align-items:center;">' +
-            '<img src="' + global.MRTimer.escapeHtml(resolvedMedia) + '" alt="' + global.MRTimer.escapeHtml(g.lockName) + '" ' +
-              'onclick="MRTools._openLockZoom(this.src, \'' + global.MRTimer.escapeHtml(g.lockName).replace(/'/g, '&#39;') + '\')" ' +
+            '<img src="' + global.MRTimer.escapeHtml(resolvedMedia) + '" alt="' + global.MRTimer.escapeHtml(lockTitle) + '" ' +
+              'onclick="MRTools._openLockZoom(this.src, \'' + global.MRTimer.escapeHtml(lockTitle).replace(/'/g, '&#39;') + '\')" ' +
               'style="width:100%;max-height:320px;object-fit:contain;border-radius:10px;cursor:zoom-in;" />' +
-            '<div style="font-size:0.8rem;color:var(--muted);">🔍 Tap image to expand full-screen</div>' +
+            '<div style="font-size:0.8rem;color:var(--muted);">' + global.MRTimer.escapeHtml(uiT('lock_tap_zoom', '🔍 Tap image to expand full-screen')) + '</div>' +
           '</div>';
       }
 
       var textHtml = '';
       if (hasText) {
         textHtml = '<div style="display:flex;flex-direction:column;gap:12px;">';
-        if (g.stepByStepText && g.stepByStepText.trim()) {
+        if (stepsTxt && stepsTxt.trim()) {
           textHtml +=
             '<div style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:14px;padding:14px 16px;">' +
-              '<div style="font-size:0.78rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);font-weight:700;margin-bottom:8px;">How to Open</div>' +
-              '<div style="font-size:1rem;line-height:1.6;color:#f8fafc;white-space:pre-line;">' + global.MRTimer.escapeHtml(g.stepByStepText) + '</div>' +
+              '<div style="font-size:0.78rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);font-weight:700;margin-bottom:8px;">' + global.MRTimer.escapeHtml(uiT('lock_how_to', 'How to Open')) + '</div>' +
+              '<div style="font-size:1rem;line-height:1.6;color:#f8fafc;white-space:pre-line;">' + global.MRTimer.escapeHtml(stepsTxt) + '</div>' +
             '</div>';
         }
-        if (g.proTip && g.proTip.trim()) {
+        if (tipTxt && tipTxt.trim()) {
           textHtml +=
             '<div style="background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.45);border-radius:14px;padding:13px 16px;">' +
-              '<div style="font-size:0.8rem;text-transform:uppercase;letter-spacing:0.08em;color:#fbbf24;font-weight:800;margin-bottom:5px;">💡 Pro Tip</div>' +
-              '<div style="font-size:0.95rem;line-height:1.5;color:#fef3c7;white-space:pre-line;">' + global.MRTimer.escapeHtml(g.proTip) + '</div>' +
+              '<div style="font-size:0.8rem;text-transform:uppercase;letter-spacing:0.08em;color:#fbbf24;font-weight:800;margin-bottom:5px;">' + global.MRTimer.escapeHtml(uiT('lock_pro_tip', '💡 Pro Tip')) + '</div>' +
+              '<div style="font-size:0.95rem;line-height:1.5;color:#fef3c7;white-space:pre-line;">' + global.MRTimer.escapeHtml(tipTxt) + '</div>' +
             '</div>';
         }
         textHtml += '</div>';
@@ -990,15 +996,15 @@
 
       detail.innerHTML =
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">' +
-          '<button type="button" onclick="MRTools._backToLockGrid()" style="padding:9px 15px;border-radius:10px;border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.08);color:#fff;font-weight:700;cursor:pointer;">← All Locks</button>' +
-          '<div style="font-size:1.2rem;font-weight:800;color:#fff;">🔒 ' + global.MRTimer.escapeHtml(g.lockName) + '</div>' +
+          '<button type="button" onclick="MRTools._backToLockGrid()" style="padding:9px 15px;border-radius:10px;border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.08);color:#fff;font-weight:700;cursor:pointer;">' + global.MRTimer.escapeHtml(uiT('lock_all_btn', '← All Locks')) + '</button>' +
+          '<div style="font-size:1.2rem;font-weight:800;color:#fff;">🔒 ' + global.MRTimer.escapeHtml(lockTitle) + '</div>' +
         '</div>' +
         '<div style="' + layoutStyle + '">' + mediaHtml + textHtml + '</div>';
 
       detail.style.display = 'flex';
     };
 
-    openToolShell('🔒 Lock Guide', html, null, function () {
+    openToolShell('🔒 ' + uiT('tool_lock_guide', 'Lock Guide'), html, null, function () {
       var existing = document.getElementById('lockZoomOverlay');
       if (existing) existing.remove();
     });
